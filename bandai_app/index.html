@@ -237,9 +237,10 @@
     .btn-green { background: var(--green); color: #052e16; }
     .btn-red { background: var(--red); color: #fff; }
     .btn-blue { background: var(--blue); color: #fff; }
-    .btn-row { display: flex; gap: 8px; margin-top: 10px; }
+    .btn-row { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+    .btn-row .btn { flex: 1 1 110px; }
 
-    /* Auth / Lists / Proxies */
+    /* Auth / Lists / Proxies / Trades */
     .auth-card {
       max-width: 380px; margin: 40px auto; background: var(--panel);
       border: 1px solid var(--border); border-radius: 16px; padding: 20px;
@@ -260,6 +261,47 @@
     .empty-state { text-align: center; padding: 40px 16px; color: var(--muted); }
     .trade-picker-list { max-height: 190px; overflow-y: auto; border: 1px solid var(--border); border-radius: 10px; padding: 6px; margin-bottom: 10px; }
     .trade-pick-item { display: flex; justify-content: space-between; align-items: center; padding: 5px 6px; border-bottom: 1px solid var(--border); font-size: 0.82rem; }
+
+    /* Rich Trades UI */
+    .trade-filters { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+    .trade-filter-btn {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 99px;
+      padding: 6px 12px; font-size: 0.78rem; font-weight: 700; color: var(--muted); cursor: pointer;
+    }
+    .trade-filter-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .trade-card.status-pending { border-left: 4px solid var(--accent); }
+    .trade-card.status-accepted { border-left: 4px solid var(--green); }
+    .trade-card.status-declined { border-left: 4px solid var(--red); opacity: 0.85; }
+    .trade-card.highlight-thread { box-shadow: 0 0 0 2px var(--accent); }
+    .trade-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 8px; }
+    .trade-meta { font-size: 0.74rem; color: var(--muted); }
+    .trade-thread-link {
+      display: inline-flex; align-items: center; gap: 4px;
+      margin-top: 4px; margin-right: 4px; padding: 2px 8px; border-radius: 99px;
+      background: var(--panel-2); border: 1px solid var(--border);
+      color: var(--muted); font-size: 0.7rem; font-weight: 700; cursor: pointer;
+    }
+    .trade-thread-link:hover { color: var(--text); border-color: var(--accent); }
+    .trade-sides { display: grid; grid-template-columns: 1fr; gap: 10px; }
+    @media (min-width: 640px) { .trade-sides { grid-template-columns: 1fr 1fr; } }
+    .trade-box { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 8px; }
+    .trade-box-title { display: flex; justify-content: space-between; font-size: 0.78rem; font-weight: 800; margin-bottom: 6px; color: var(--muted); }
+    .trade-cards-strip { display: flex; flex-wrap: wrap; gap: 6px; }
+    .trade-mini-card {
+      position: relative; width: 58px; border-radius: 6px; overflow: hidden;
+      border: 1px solid var(--border); background: var(--panel); cursor: pointer;
+    }
+    .trade-mini-card img { width: 100%; aspect-ratio: 63 / 88; object-fit: cover; display: block; }
+    .trade-mini-qty {
+      position: absolute; top: 3px; right: 3px; background: rgba(15,17,23,0.9);
+      border: 1px solid var(--accent); border-radius: 99px; font-size: 0.65rem; font-weight: 800; padding: 1px 5px;
+    }
+    .trade-mini-code { font-size: 0.6rem; color: var(--muted); padding: 2px 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
+    .trade-stock-warn {
+      margin-top: 8px; font-size: 0.78rem; color: #fca5a5;
+      background: rgba(239,68,68,0.14); border: 1px solid rgba(239,68,68,0.35);
+      border-radius: 8px; padding: 6px 8px;
+    }
 
     /* PRINT AREA (HIDDEN ON SCREEN, EXACT 63x88mm ON A4 PDF) */
     #printArea { display: none; }
@@ -495,7 +537,7 @@
   <!-- MODAL: CREATE TRADE -->
   <div id="tradeModal" class="modal-backdrop">
     <div class="modal-box">
-      <button class="modal-close" onclick="closeModal('tradeModal')">✕</button>
+      <button class="modal-close" onclick="closeTradeModal()">✕</button>
       <h3 style="margin-top:0;">Proposer un échange à <span id="tradeTargetName"></span></h3>
 
       <div style="font-size:0.82rem; font-weight:700; margin-bottom:4px;">1. Ce que tu demandes (dans son classeur) :</div>
@@ -531,6 +573,7 @@
       memberCol: {},
       profiles: [],
       trades: [],
+      tradeFilter: "all",
       selectedSet: null,
       ownFilter: "all",
       altFilter: "all",
@@ -539,13 +582,17 @@
       search: "",
       detailCard: null,
       detailSide: "front",
-      tradeDraft: { target: null, req: {}, off: {} }
+      tradeDraft: { target: null, req: {}, off: {}, counterOf: null }
     };
 
     const $ = id => document.getElementById(id);
 
     function openModal(id) { $(id).classList.add("open"); }
     function closeModal(id) { $(id).classList.remove("open"); }
+    function closeTradeModal() {
+      state.tradeDraft = { target: null, req: {}, off: {}, counterOf: null };
+      closeModal("tradeModal");
+    }
 
     // ================= AUTH =================
     let isSignUp = false;
@@ -631,7 +678,7 @@
         const resp = await fetch(`games/${gameCode}/cards.json`);
         if (!resp.ok) throw new Error("Catalogue non trouvé");
         state.catalog = await resp.json();
-      } catch (e) {
+      } catch (_e) {
         state.catalog = { sets: [], cards: [] };
         $("setTriggerTitle").textContent = "Catalogue bientôt disponible";
         $("setTriggerSub").textContent = "Ajoute games/" + gameCode + "/cards.json";
@@ -1073,10 +1120,10 @@
       renderCards();
     };
 
-    // ================= TRADES (from_user / to_user) =================
+    // ================= TRADES (from_user / to_user + counter + thread) =================
     $("btnProposeTradeFromBanner").onclick = () => {
       if (!state.viewingUser) return;
-      state.tradeDraft = { target: state.viewingUser, req: {}, off: {} };
+      state.tradeDraft = { target: state.viewingUser, req: {}, off: {}, counterOf: null };
       $("tradeTargetName").textContent = state.viewingUser.username;
       $("tradeMessage").value = "";
       $("tradeSearchReq").value = "";
@@ -1089,14 +1136,22 @@
       const renderSide = (listId, colObj, draftObj, query) => {
         const el = $(listId);
         el.innerHTML = "";
-        const ids = Object.keys(colObj).filter(id => colObj[id] > 0 && id.toLowerCase().includes(query.toLowerCase()));
-        if (!ids.length) { el.innerHTML = `<div style="padding:8px; color:var(--muted); font-size:0.8rem;">Aucune carte disponible</div>`; return; }
+        const ids = [...new Set([
+          ...Object.keys(colObj).filter(id => colObj[id] > 0),
+          ...Object.keys(draftObj).filter(id => draftObj[id] > 0)
+        ])].filter(id => id.toLowerCase().includes(query.toLowerCase()));
+
+        if (!ids.length) {
+          el.innerHTML = `<div style="padding:8px; color:var(--muted); font-size:0.8rem;">Aucune carte disponible</div>`;
+          return;
+        }
         ids.slice(0, 60).forEach(id => {
+          const avail = colObj[id] || 0;
           const picked = draftObj[id] || 0;
           const row = document.createElement("div");
           row.className = "trade-pick-item";
           row.innerHTML = `
-            <span><strong>${id}</strong> (dispo: ${colObj[id]})</span>
+            <span><strong>${id}</strong> (dispo: ${avail})</span>
             <div class="qty-controls">
               <button class="q-btn m">-</button>
               <span style="min-width:18px; text-align:center; font-weight:700;">${picked}</span>
@@ -1104,10 +1159,17 @@
             </div>
           `;
           row.querySelector(".m").onclick = () => {
-            if (picked > 0) { draftObj[id] = picked - 1; if (draftObj[id] === 0) delete draftObj[id]; renderTradePickers(); }
+            if (picked > 0) {
+              draftObj[id] = picked - 1;
+              if (draftObj[id] === 0) delete draftObj[id];
+              renderTradePickers();
+            }
           };
           row.querySelector(".p").onclick = () => {
-            if (picked < colObj[id]) { draftObj[id] = picked + 1; renderTradePickers(); }
+            if (picked < Math.max(avail, 4)) {
+              draftObj[id] = picked + 1;
+              renderTradePickers();
+            }
           };
           el.appendChild(row);
         });
@@ -1121,7 +1183,7 @@
     $("tradeSearchOff").oninput = renderTradePickers;
 
     $("btnSendTrade").onclick = async () => {
-      const { target, req, off } = state.tradeDraft;
+      const { target, req, off, counterOf } = state.tradeDraft;
       if (!target) return;
       if (!Object.keys(req).length && !Object.keys(off).length) {
         alert("Sélectionne au moins une carte à demander ou proposer.");
@@ -1135,17 +1197,34 @@
         requested_cards: req,
         offered_cards: off,
         message: $("tradeMessage").value.trim(),
-        status: "pending"
+        status: "pending",
+        parent_trade_id: counterOf || null
       });
 
       if (error) {
         alert("Erreur lors de l'envoi : " + error.message);
-      } else {
-        closeModal("tradeModal");
-        await loadTrades();
-        alert("Proposition d'échange envoyée !");
+        return;
       }
+
+      if (counterOf) {
+        await sb
+          .from("trades")
+          .update({ status: "declined" })
+          .eq("id", counterOf)
+          .eq("to_user", state.user.id);
+      }
+
+      closeTradeModal();
+      await loadTrades();
+      alert(counterOf ? "Contre-proposition envoyée !" : "Proposition d'échange envoyée !");
     };
+
+    function formatTradeDate(iso) {
+      if (!iso) return "";
+      const d = new Date(iso);
+      return d.toLocaleDateString("fr-FR", { day: "2-digit", month: "short" }) + " " +
+             d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+    }
 
     async function loadTrades() {
       const { data } = await sb
@@ -1162,8 +1241,37 @@
 
       const wrap = $("tradesList");
       wrap.innerHTML = "";
-      if (!state.trades.length) {
-        wrap.innerHTML = `<div class="empty-state">Aucun échange pour le moment. Va dans « Membres » pour consulter le classeur d'un pote !</div>`;
+
+      const filterBar = document.createElement("div");
+      filterBar.className = "trade-filters";
+      [
+        ["all", `Tous (${state.trades.length})`],
+        ["pending", `À traiter (${pendingIncoming})`],
+        ["sent", "Envoyés"],
+        ["done", "Terminés"]
+      ].forEach(([key, label]) => {
+        const b = document.createElement("button");
+        b.className = "trade-filter-btn" + (state.tradeFilter === key ? " active" : "");
+        b.textContent = label;
+        b.onclick = () => { state.tradeFilter = key; loadTrades(); };
+        filterBar.appendChild(b);
+      });
+      wrap.appendChild(filterBar);
+
+      const visibleTrades = state.trades.filter(t => {
+        if (state.tradeFilter === "pending") return t.to_user === state.user.id && t.status === "pending";
+        if (state.tradeFilter === "sent") return t.from_user === state.user.id;
+        if (state.tradeFilter === "done") return t.status !== "pending";
+        return true;
+      });
+
+      if (!visibleTrades.length) {
+        const empty = document.createElement("div");
+        empty.className = "empty-state";
+        empty.textContent = state.trades.length
+          ? "Aucun échange dans ce filtre."
+          : "Aucun échange pour le moment. Va dans « Membres » pour consulter le classeur d'un pote !";
+        wrap.appendChild(empty);
         return;
       }
 
@@ -1171,53 +1279,161 @@
       const nameById = {};
       (allProfs || []).forEach(p => { nameById[p.id] = p.username; });
 
-      const fmtCards = obj => {
-        const entries = Object.entries(obj || {});
-        return entries.length ? entries.map(([id, q]) => `${id} (x${q})`).join(", ") : "Aucune";
+      const cardById = {};
+      state.catalog.cards.forEach(c => { cardById[c.id] = c; });
+
+      const tradeById = {};
+      const childByParentId = {};
+      state.trades.forEach(tr => {
+        tradeById[tr.id] = tr;
+        if (tr.parent_trade_id) childByParentId[tr.parent_trade_id] = tr;
+      });
+
+      const buildSideHtml = (title, obj) => {
+        const entries = Object.entries(obj || {}).filter(([, q]) => q > 0);
+        const totalQty = entries.reduce((acc, [, q]) => acc + Number(q), 0);
+        const totalEur = entries.reduce((acc, [id, q]) => {
+          const p = state.prices[id];
+          return p != null ? acc + Number(p) * Number(q) : acc;
+        }, 0);
+        const priceLabel = totalEur > 0 ? ` • ~${totalEur.toFixed(2)} €` : "";
+
+        if (!entries.length) {
+          return `<div class="trade-box">
+            <div class="trade-box-title"><span>${title}</span><span>0 carte</span></div>
+            <div class="trade-meta">Aucune carte</div>
+          </div>`;
+        }
+
+        const tiles = entries.map(([id, q]) => {
+          const card = cardById[id];
+          const img = card?.img || "logo.png";
+          const code = card?.code || id;
+          return `
+            <div class="trade-mini-card" data-card-id="${id}" title="${card?.name || code}">
+              <img src="${img}" loading="lazy" alt="${code}" />
+              <span class="trade-mini-qty">x${q}</span>
+              <div class="trade-mini-code">${code}</div>
+            </div>
+          `;
+        }).join("");
+
+        return `<div class="trade-box">
+          <div class="trade-box-title"><span>${title}</span><span>${totalQty} carte(s)${priceLabel}</span></div>
+          <div class="trade-cards-strip">${tiles}</div>
+        </div>`;
       };
 
-      state.trades.forEach(t => {
+      const statusLabels = { pending: "⏳ En attente", accepted: "✅ Accepté", declined: "❌ Refusé" };
+
+      visibleTrades.forEach(t => {
         const isIncoming = t.to_user === state.user.id;
         const otherName = nameById[isIncoming ? t.from_user : t.to_user] || "Membre";
-        const statusLabels = { pending: "⏳ En attente", accepted: "✅ Accepté", declined: "❌ Refusé" };
+        const parentTrade = t.parent_trade_id ? tradeById[t.parent_trade_id] : null;
+        const childTrade = childByParentId[t.id] || null;
+
+        const missingStock = [];
+        if (isIncoming && t.status === "pending") {
+          Object.entries(t.requested_cards || {}).forEach(([id, q]) => {
+            if ((state.myCol[id] || 0) < q) missingStock.push(`${id} (${state.myCol[id] || 0}/${q})`);
+          });
+        }
 
         const card = document.createElement("div");
-        card.className = "trade-card";
+        card.className = `trade-card status-${t.status || "pending"}`;
+        card.dataset.tradeId = t.id;
         card.innerHTML = `
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-            <strong>${isIncoming ? "Reçu de" : "Envoyé à"} ${otherName}</strong>
+          <div class="trade-header">
+            <div>
+              <strong>${isIncoming ? "📥 Reçu de" : "📤 Envoyé à"} ${otherName}</strong>
+              <div class="trade-meta">#${String(t.id).slice(0, 6)} • ${formatTradeDate(t.created_at)}</div>
+              ${parentTrade ? `<button type="button" class="trade-thread-link" data-jump-trade="${parentTrade.id}">↩ Contre-proposition sur #${String(parentTrade.id).slice(0, 6)}</button>` : ""}
+              ${childTrade ? `<button type="button" class="trade-thread-link" data-jump-trade="${childTrade.id}">↪ Répondu par #${String(childTrade.id).slice(0, 6)}</button>` : ""}
+            </div>
             <span style="font-size:0.78rem; font-weight:700;">${statusLabels[t.status] || t.status}</span>
           </div>
-          <div style="font-size:0.8rem; color:var(--muted); margin-bottom:4px;">
-            <strong>Demandé :</strong> ${fmtCards(t.requested_cards)}
+          <div class="trade-sides">
+            ${buildSideHtml(isIncoming ? "Il te demande" : "Tu demandes", t.requested_cards)}
+            ${buildSideHtml(isIncoming ? "Il te propose" : "Tu proposes", t.offered_cards)}
           </div>
-          <div style="font-size:0.8rem; color:var(--muted); margin-bottom:4px;">
-            <strong>Proposé :</strong> ${fmtCards(t.offered_cards)}
-          </div>
-          ${t.message ? `<div style="font-size:0.8rem; margin-top:6px; font-style:italic;">« ${t.message} »</div>` : ""}
+          ${t.message ? `<div style="font-size:0.8rem; margin-top:8px; font-style:italic; color:#cbd5e1;">« ${t.message} »</div>` : ""}
+          ${missingStock.length ? `<div class="trade-stock-warn">⚠️ Stock insuffisant dans ta collection : ${missingStock.join(", ")}</div>` : ""}
           ${isIncoming && t.status === "pending" ? `
             <div class="btn-row">
               <button class="btn btn-green acc">Accepter</button>
+              <button class="btn btn-secondary counter">Contre-proposer</button>
               <button class="btn btn-red dec">Refuser</button>
             </div>
           ` : ""}
         `;
 
+        card.querySelectorAll(".trade-mini-card").forEach(el => {
+          el.onclick = () => {
+            const c = cardById[el.dataset.cardId];
+            if (c) openCardDetail(c);
+          };
+        });
+
+        card.querySelectorAll(".trade-thread-link").forEach(btn => {
+          btn.onclick = () => {
+            const targetId = btn.dataset.jumpTrade;
+            const targetCard = wrap.querySelector(`[data-trade-id="${targetId}"]`);
+            if (!targetCard) {
+              state.tradeFilter = "all";
+              loadTrades();
+              return;
+            }
+            targetCard.scrollIntoView({ behavior: "smooth", block: "center" });
+            targetCard.classList.add("highlight-thread");
+            setTimeout(() => targetCard.classList.remove("highlight-thread"), 1600);
+          };
+        });
+
         if (isIncoming && t.status === "pending") {
           card.querySelector(".acc").onclick = async () => {
-  const { error } = await sb.rpc("accept_trade", { p_trade_id: t.id });
-  if (error) {
-    alert("Erreur validation échange : " + error.message);
-    return;
-  }
-  await loadGame(state.game);
-  document.querySelector('[data-nav="trades"]').click();
-};
-card.querySelector(".dec").onclick = async () => {
-  await sb.from("trades").update({ status: "declined" }).eq("id", t.id);
-  loadTrades();
-};
+            const { error } = await sb.rpc("accept_trade", { p_trade_id: t.id });
+            if (error) {
+              alert("Erreur validation échange : " + error.message);
+              return;
+            }
+            await loadGame(state.game);
+            document.querySelector('[data-nav="trades"]').click();
+          };
 
+          card.querySelector(".counter").onclick = async () => {
+            const senderProfile = {
+              id: t.from_user,
+              username: nameById[t.from_user] || "Membre"
+            };
+            const { data: senderColRows } = await sb
+              .from("collections")
+              .select("card_id, qty")
+              .eq("user_id", senderProfile.id)
+              .eq("game", state.game);
+
+            state.viewingUser = senderProfile;
+            state.memberCol = {};
+            (senderColRows || []).forEach(r => { if (r.qty > 0) state.memberCol[r.card_id] = r.qty; });
+
+            state.tradeDraft = {
+              target: senderProfile,
+              req: { ...(t.offered_cards || {}) },
+              off: { ...(t.requested_cards || {}) },
+              counterOf: t.id
+            };
+
+            $("tradeTargetName").textContent = senderProfile.username;
+            $("tradeMessage").value = `Contre-proposition sur l'échange #${String(t.id).slice(0, 6)}`;
+            $("tradeSearchReq").value = "";
+            $("tradeSearchOff").value = "";
+            renderTradePickers();
+            openModal("tradeModal");
+          };
+
+          card.querySelector(".dec").onclick = async () => {
+            await sb.from("trades").update({ status: "declined" }).eq("id", t.id);
+            loadTrades();
+          };
         }
         wrap.appendChild(card);
       });
