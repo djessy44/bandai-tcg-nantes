@@ -1,0 +1,1221 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Bandai TCG Collector</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --panel: #181b24;
+      --panel-2: #222634;
+      --border: #2d3345;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #f97316;
+      --accent-hover: #ea580c;
+      --green: #22c55e;
+      --red: #ef4444;
+      --blue: #3b82f6;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg); color: var(--text); padding-bottom: 76px;
+    }
+    button, input, select, textarea { font-family: inherit; color: inherit; }
+
+    /* Logo Header */
+    .logo-header {
+      background: linear-gradient(180deg, #181b24 0%, #0f1117 100%);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 12px 10px;
+      text-align: center;
+    }
+    .logo-header img {
+      max-height: 78px;
+      max-width: 85%;
+      width: auto;
+      height: auto;
+      display: inline-block;
+      filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.7));
+    }
+
+    /* Top Bar */
+    .topbar {
+      position: sticky; top: 0; z-index: 40;
+      background: rgba(15, 17, 23, 0.94); backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border); padding: 10px 12px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 1rem; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); display: inline-block; }
+    .game-select {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px;
+      padding: 6px 10px; font-weight: 700; font-size: 0.9rem; outline: none;
+    }
+    .user-pill {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 20px;
+      padding: 5px 10px; font-size: 0.8rem; cursor: pointer; display: flex; align-items: center; gap: 6px;
+    }
+
+    /* Container */
+    .container { max-width: 1100px; margin: 0 auto; padding: 12px; }
+
+    /* Progress bar */
+    .progress-wrap { margin-bottom: 12px; }
+    .progress-head { display: flex; justify-content: space-between; font-size: 0.82rem; color: var(--muted); margin-bottom: 4px; }
+    .progress-bar { height: 7px; background: var(--panel-2); border-radius: 99px; overflow: hidden; }
+    .progress-fill { height: 100%; background: linear-gradient(90deg, var(--accent), #facc15); width: 0%; transition: width .25s; }
+
+    /* Set Selector Button */
+    .set-trigger {
+      width: 100%; border: 1px solid var(--border); border-radius: 12px;
+      background: var(--panel); padding: 16px; margin-bottom: 10px;
+      display: flex; align-items: center; justify-content: space-between; cursor: pointer;
+      position: relative; overflow: hidden; text-align: left;
+    }
+    .set-trigger-bg {
+      position: absolute; inset: 0; background-size: cover; background-position: right center;
+      opacity: 0.85; pointer-events: none;
+    }
+    .set-trigger::after {
+      content: ""; position: absolute; inset: 0;
+      background: linear-gradient(90deg, rgba(15,17,23,0.88) 0%, rgba(15,17,23,0.25) 55%, rgba(15,17,23,0.15) 100%);
+      pointer-events: none;
+    }
+    .set-trigger-content { position: relative; z-index: 1; }
+    .set-trigger-title { font-weight: 900; font-size: 1.05rem; letter-spacing: 0.5px; text-shadow: 0 2px 6px rgba(0,0,0,0.9); }
+    .set-trigger-sub { font-size: 0.78rem; color: #cbd5e1; margin-top: 2px; text-shadow: 0 1px 4px rgba(0,0,0,0.9); }
+
+    /* Filters */
+    .tabs-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 10px; }
+    .tab-btn {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+      padding: 8px 6px; font-weight: 700; font-size: 0.82rem; cursor: pointer; color: var(--muted);
+    }
+    .tab-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+    .filter-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; align-items: center; }
+    .search-input {
+      flex: 1 1 160px; background: var(--panel); border: 1px solid var(--border);
+      border-radius: 10px; padding: 8px 12px; font-size: 0.88rem; outline: none;
+    }
+    .mini-select {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+      padding: 8px 10px; font-size: 0.82rem; outline: none;
+    }
+    .color-pills { display: flex; gap: 5px; flex-wrap: wrap; width: 100%; }
+    .color-pill {
+      padding: 4px 10px; border-radius: 99px; font-size: 0.75rem; font-weight: 700;
+      border: 1px solid var(--border); background: var(--panel); cursor: pointer; opacity: 0.75;
+    }
+    .color-pill.active { opacity: 1; border-color: #fff; box-shadow: 0 0 0 1px #fff; }
+
+    /* Grid */
+    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    @media (min-width: 640px) { .grid { grid-template-columns: repeat(5, 1fr); gap: 12px; } }
+    @media (min-width: 960px) { .grid { grid-template-columns: repeat(6, 1fr); } }
+
+    .card-tile {
+      position: relative; background: var(--panel); border-radius: 10px;
+      overflow: hidden; border: 1px solid var(--border); cursor: pointer;
+      transition: transform .12s;
+    }
+    .card-tile:active { transform: scale(0.97); }
+    .card-tile img {
+      width: 100%; aspect-ratio: 63 / 88; object-fit: cover; display: block;
+      transition: filter .2s, opacity .2s;
+    }
+    .card-tile.missing img { filter: grayscale(0.85) brightness(0.45); }
+    .qty-badge {
+      position: absolute; top: 5px; right: 5px;
+      background: rgba(15, 17, 23, 0.88); border: 1px solid var(--accent);
+      color: #fff; font-weight: 800; font-size: 0.75rem; padding: 2px 7px; border-radius: 99px;
+    }
+    .qty-badge.max { background: var(--green); border-color: var(--green); color: #052e16; }
+    .alt-tag {
+      position: absolute; top: 5px; left: 5px;
+      background: rgba(249, 115, 22, 0.9); color: #fff;
+      font-size: 0.65rem; font-weight: 800; padding: 2px 5px; border-radius: 6px;
+    }
+    .price-tag {
+      position: absolute; bottom: 32px; right: 5px;
+      background: rgba(0,0,0,0.78); color: #fde047;
+      font-size: 0.68rem; font-weight: 700; padding: 2px 5px; border-radius: 5px;
+    }
+    .card-footer {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 4px 5px; background: var(--panel-2); gap: 3px;
+    }
+    .card-code { font-size: 0.68rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .qty-controls { display: flex; align-items: center; gap: 3px; }
+    .q-btn {
+      width: 22px; height: 22px; border-radius: 6px; border: 1px solid var(--border);
+      background: var(--panel); font-weight: 800; font-size: 0.85rem; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; padding: 0;
+    }
+    .q-btn:active { background: var(--accent); }
+
+    /* Bottom Nav */
+    .bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 45;
+      background: rgba(24, 27, 36, 0.96); backdrop-filter: blur(8px);
+      border-top: 1px solid var(--border);
+      display: grid; grid-template-columns: repeat(4, 1fr);
+    }
+    .nav-item {
+      border: none; background: transparent; padding: 10px 4px;
+      color: var(--muted); font-size: 0.74rem; font-weight: 700; cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; gap: 3px;
+    }
+    .nav-item.active { color: var(--accent); }
+    .badge-notif {
+      background: var(--red); color: #fff; font-size: 0.65rem;
+      padding: 1px 5px; border-radius: 99px; margin-left: 2px;
+    }
+    .badge-proxy { background: var(--blue); }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,0.82);
+      display: none; align-items: center; justify-content: center; padding: 14px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 16px;
+      width: 100%; max-width: 460px; max-height: 90vh; overflow-y: auto; padding: 16px;
+      position: relative;
+    }
+    .modal-close {
+      position: absolute; top: 10px; right: 10px; background: var(--panel-2);
+      border: 1px solid var(--border); border-radius: 8px; width: 32px; height: 32px;
+      cursor: pointer; font-weight: 800;
+    }
+
+    /* Set Banner Cards inside Modal */
+    .set-banner-card {
+      position: relative; border-radius: 12px; overflow: hidden;
+      border: 1px solid var(--border); margin-bottom: 10px; cursor: pointer;
+      min-height: 76px; display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 14px;
+      background: linear-gradient(135deg, #1e293b 0%, #312e81 50%, #7c2d12 100%);
+    }
+    .set-banner-card.active { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+    .set-banner-img {
+      position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+      object-position: right center; opacity: 0.85; pointer-events: none;
+    }
+    .set-banner-card::after {
+      content: ""; position: absolute; inset: 0;
+      background: linear-gradient(90deg, rgba(0,0,0,0.82) 0%, rgba(0,0,0,0.2) 55%, rgba(0,0,0,0.15) 100%);
+      pointer-events: none;
+    }
+    .set-banner-info { position: relative; z-index: 1; }
+    .set-banner-name {
+      font-weight: 900; font-size: 0.98rem; text-transform: uppercase;
+      letter-spacing: 0.6px; text-shadow: 0 2px 6px rgba(0,0,0,0.95);
+    }
+    .set-banner-code {
+      display: inline-block; background: rgba(0,0,0,0.72); border: 1px solid rgba(255,255,255,0.3);
+      padding: 2px 7px; border-radius: 6px; font-size: 0.72rem; font-weight: 800; margin-left: 6px;
+    }
+    .set-banner-stat {
+      position: relative; z-index: 1; font-size: 0.78rem; font-weight: 800;
+      background: rgba(0,0,0,0.75); padding: 4px 8px; border-radius: 8px;
+    }
+
+    /* Card Detail Modal */
+    .detail-img-wrap { text-align: center; margin: 10px 0; cursor: pointer; }
+    .detail-img-wrap img { width: 100%; max-width: 310px; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.6); }
+    .btn {
+      background: var(--accent); border: none; border-radius: 10px; padding: 10px 14px;
+      font-weight: 700; cursor: pointer; font-size: 0.9rem; width: 100%;
+    }
+    .btn-secondary { background: var(--panel-2); border: 1px solid var(--border); }
+    .btn-green { background: var(--green); color: #052e16; }
+    .btn-red { background: var(--red); color: #fff; }
+    .btn-blue { background: var(--blue); color: #fff; }
+    .btn-row { display: flex; gap: 8px; margin-top: 10px; }
+
+    /* Auth / Lists / Proxies */
+    .auth-card {
+      max-width: 380px; margin: 40px auto; background: var(--panel);
+      border: 1px solid var(--border); border-radius: 16px; padding: 20px;
+    }
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 4px; }
+    .field input, .field textarea {
+      width: 100%; background: var(--bg); border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px 12px; font-size: 0.92rem; outline: none;
+    }
+    .member-row, .trade-card, .proxy-row {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+      padding: 10px 12px; margin-bottom: 10px;
+    }
+    .member-row, .proxy-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .member-row { cursor: pointer; }
+    .proxy-thumb { width: 42px; height: 58px; object-fit: cover; border-radius: 5px; flex-shrink: 0; }
+    .empty-state { text-align: center; padding: 40px 16px; color: var(--muted); }
+    .trade-picker-list { max-height: 190px; overflow-y: auto; border: 1px solid var(--border); border-radius: 10px; padding: 6px; margin-bottom: 10px; }
+    .trade-pick-item { display: flex; justify-content: space-between; align-items: center; padding: 5px 6px; border-bottom: 1px solid var(--border); font-size: 0.82rem; }
+
+    /* PRINT AREA (HIDDEN ON SCREEN, EXACT 63x88mm ON A4 PDF) */
+    #printArea { display: none; }
+    @media print {
+      @page { size: A4 portrait; margin: 10mm; }
+      body { background: #fff !important; color: #000 !important; padding: 0 !important; margin: 0 !important; }
+      .logo-header, header, main, nav, .modal-backdrop { display: none !important; }
+      #printArea { display: block !important; }
+      .print-page {
+        display: grid;
+        grid-template-columns: repeat(3, 63mm);
+        grid-auto-rows: 88mm;
+        gap: 1.5mm;
+        justify-content: center;
+        page-break-after: always;
+        break-after: page;
+      }
+      .print-page:last-child { page-break-after: auto; break-after: auto; }
+      .print-card {
+        width: 63mm;
+        height: 88mm;
+        border: 0.2mm dashed #94a3b8;
+        overflow: hidden;
+        box-sizing: border-box;
+      }
+      .print-card img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- LOGO -->
+  <div class="logo-header">
+    <img src="logo.png" alt="Envie de Japon" />
+  </div>
+
+  <!-- TOP BAR -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="dot"></span>
+      <select id="gameSelect" class="game-select">
+        <option value="fw">Fusion World</option>
+        <option value="op">One Piece</option>
+        <option value="gundam">Gundam</option>
+        <option value="digimon">Digimon</option>
+        <option value="naruto">Naruto</option>
+      </select>
+    </div>
+    <button id="userPill" class="user-pill" style="display:none;">
+      <span id="userLabel">...</span> ⏻
+    </button>
+  </header>
+
+  <!-- AUTH VIEW -->
+  <main id="authView" class="container" style="display:none;">
+    <div class="auth-card">
+      <h2 id="authTitle" style="margin-top:0;">Connexion</h2>
+      <div class="field" id="usernameField" style="display:none;">
+        <label>Pseudo (visible par tes potes)</label>
+        <input id="authUsername" type="text" placeholder="Ex: Jessy" />
+      </div>
+      <div class="field">
+        <label>E-mail</label>
+        <input id="authEmail" type="email" placeholder="ton@email.com" />
+      </div>
+      <div class="field">
+        <label>Mot de passe</label>
+        <input id="authPassword" type="password" placeholder="6 caractères minimum" />
+      </div>
+      <p id="authError" style="color:var(--red); font-size:0.82rem; min-height:18px;"></p>
+      <button id="authSubmit" class="btn">Se connecter</button>
+      <button id="authToggle" class="btn btn-secondary" style="margin-top:8px;">Créer un compte</button>
+    </div>
+  </main>
+
+  <!-- APP VIEW -->
+  <main id="appView" class="container" style="display:none;">
+
+    <!-- VIEW 1: COLLECTION -->
+    <section id="viewCollection">
+      <div id="viewingMemberBanner" style="display:none; background:var(--panel-2); border:1px solid var(--accent); border-radius:12px; padding:10px 12px; margin-bottom:10px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+          <div>
+            <div style="font-size:0.75rem; color:var(--muted);">Classeur de</div>
+            <strong id="viewingMemberName"></strong>
+          </div>
+          <div style="display:flex; gap:6px;">
+            <button id="btnProposeTradeFromBanner" class="btn" style="width:auto; padding:6px 10px; font-size:0.8rem;">🤝 Échanger</button>
+            <button id="btnBackToMyCol" class="btn btn-secondary" style="width:auto; padding:6px 10px; font-size:0.8rem;">Retour</button>
+          </div>
+        </div>
+        <label style="display:flex; align-items:center; gap:6px; margin-top:8px; font-size:0.8rem; cursor:pointer;">
+          <input type="checkbox" id="filterMemberHasIMiss" />
+          Afficher uniquement ce qu'il possède et qui me manque
+        </label>
+      </div>
+
+      <div class="progress-wrap">
+        <div class="progress-head">
+          <span id="progressLabel">Progression</span>
+          <span id="progressCount">0 / 0 (0%)</span>
+        </div>
+        <div class="progress-bar"><div id="progressFill" class="progress-fill"></div></div>
+      </div>
+
+      <button id="openSetModalBtn" class="set-trigger">
+        <div id="setTriggerBg" class="set-trigger-bg"></div>
+        <div class="set-trigger-content">
+          <div id="setTriggerTitle" class="set-trigger-title">Chargement...</div>
+          <div id="setTriggerSub" class="set-trigger-sub">Appuie pour changer d'extension</div>
+        </div>
+        <span style="position:relative; z-index:1; font-size:1.1rem;">▾</span>
+      </button>
+
+      <div class="tabs-row">
+        <button class="tab-btn active" data-own="all">Toutes</button>
+        <button class="tab-btn" data-own="have">J'ai</button>
+        <button class="tab-btn" data-own="miss">J'ai pas</button>
+      </div>
+
+      <div class="filter-bar">
+        <input id="searchInput" class="search-input" type="search" placeholder="Nom ou code (ex: FB12-001, Vegeta)..." />
+        <select id="altFilter" class="mini-select">
+          <option value="all">Normales + Alt</option>
+          <option value="normal">Normales</option>
+          <option value="alt">Alt-Art</option>
+        </select>
+        <select id="costFilter" class="mini-select">
+          <option value="all">Coût : Tous</option>
+          <option value="0">Coût 0</option>
+          <option value="1">Coût 1</option>
+          <option value="2">Coût 2</option>
+          <option value="3">Coût 3</option>
+          <option value="4">Coût 4</option>
+          <option value="5">Coût 5</option>
+          <option value="6">Coût 6</option>
+          <option value="7">Coût 7</option>
+          <option value="8+">Coût 8+</option>
+        </select>
+        <div id="colorPills" class="color-pills"></div>
+      </div>
+
+      <div id="cardsGrid" class="grid"></div>
+      <div id="emptyState" class="empty-state" style="display:none;"></div>
+    </section>
+
+    <!-- VIEW 2: PROXIES PDF -->
+    <section id="viewProxies" style="display:none;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <h3 style="margin:0;">🖨️ Mes Proxies (A4 - 63×88mm)</h3>
+        <button id="btnClearProxies" class="btn btn-secondary" style="width:auto; padding:6px 10px; font-size:0.78rem;">Vider</button>
+      </div>
+      <p style="font-size:0.8rem; color:var(--muted); margin-top:0;">
+        Clique sur une carte dans ta collection pour l'ajouter ici, puis génère ton PDF (9 cartes par page, taille officielle). Pense à régler l'échelle sur <strong>100 %</strong> dans la fenêtre d'impression.
+      </p>
+      <label style="display:flex; align-items:center; gap:8px; margin-bottom:12px; font-size:0.85rem; cursor:pointer; background:var(--panel); padding:10px 12px; border-radius:10px; border:1px solid var(--border);">
+        <input type="checkbox" id="proxyIncludeBacks" checked />
+        Inclure automatiquement le verso des Leaders
+      </label>
+      <button id="btnPrintProxies" class="btn btn-blue" style="margin-bottom:14px;">🖨️ Imprimer / Enregistrer en PDF</button>
+      <div id="proxiesList"></div>
+    </section>
+
+    <!-- VIEW 3: MEMBERS -->
+    <section id="viewMembers" style="display:none;">
+      <h3 style="margin-top:0;">Membres de la communauté</h3>
+      <div id="membersList"></div>
+    </section>
+
+    <!-- VIEW 4: TRADES -->
+    <section id="viewTrades" style="display:none;">
+      <h3 style="margin-top:0;">Mes échanges</h3>
+      <div id="tradesList"></div>
+    </section>
+  </main>
+
+  <!-- PRINT AREA (PDF) -->
+  <div id="printArea"></div>
+
+  <!-- BOTTOM NAV -->
+  <nav id="bottomNav" class="bottom-nav" style="display:none;">
+    <button class="nav-item active" data-nav="collection"><span>🃏</span><span>Collection</span></button>
+    <button class="nav-item" data-nav="proxies"><span>🖨️</span><span>Proxies <span id="proxyBadge" class="badge-notif badge-proxy" style="display:none;">0</span></span></button>
+    <button class="nav-item" data-nav="members"><span>👥</span><span>Membres</span></button>
+    <button class="nav-item" data-nav="trades"><span>🤝</span><span>Échanges <span id="tradeBadge" class="badge-notif" style="display:none;">0</span></span></button>
+  </nav>
+
+  <!-- MODAL: SET SELECTOR -->
+  <div id="setModal" class="modal-backdrop">
+    <div class="modal-box">
+      <button class="modal-close" onclick="closeModal('setModal')">✕</button>
+      <h3 style="margin-top:0;">Choisir une extension</h3>
+      <div id="setModalList"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: CARD DETAIL -->
+  <div id="cardModal" class="modal-backdrop">
+    <div class="modal-box">
+      <button class="modal-close" onclick="closeModal('cardModal')">✕</button>
+      <div id="detailHeader" style="padding-right:36px;">
+        <div id="detailName" style="font-weight:800; font-size:1.05rem;"></div>
+        <div id="detailMeta" style="font-size:0.8rem; color:var(--muted); margin-top:2px;"></div>
+      </div>
+      <div id="detailImgWrap" class="detail-img-wrap">
+        <img id="detailImg" src="" alt="" />
+      </div>
+      <button id="btnFlipLeader" class="btn btn-secondary" style="display:none; margin-bottom:10px;">🔄 Retourner le Leader (Recto / Verso)</button>
+      <div id="detailQtyRow" style="display:flex; align-items:center; justify-content:space-between; background:var(--panel-2); padding:10px 14px; border-radius:12px; margin-bottom:8px;">
+        <span style="font-weight:700;">Exemplaires possédés</span>
+        <div style="display:flex; align-items:center; gap:10px;">
+          <button id="detailMinus" class="q-btn" style="width:34px; height:34px; font-size:1.1rem;">-</button>
+          <strong id="detailQtyVal" style="font-size:1.1rem; min-width:34px; text-align:center;">0 / 4</strong>
+          <button id="detailPlus" class="q-btn" style="width:34px; height:34px; font-size:1.1rem;">+</button>
+        </div>
+      </div>
+      <div style="display:flex; align-items:center; justify-content:space-between; background:var(--panel-2); padding:10px 14px; border-radius:12px;">
+        <span style="font-weight:700;">🖨️ Proxies à imprimer</span>
+        <div style="display:flex; align-items:center; gap:10px;">
+          <button id="detailProxyMinus" class="q-btn" style="width:34px; height:34px; font-size:1.1rem;">-</button>
+          <strong id="detailProxyVal" style="font-size:1.1rem; min-width:28px; text-align:center;">0</strong>
+          <button id="detailProxyPlus" class="q-btn" style="width:34px; height:34px; font-size:1.1rem;">+</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CREATE TRADE -->
+  <div id="tradeModal" class="modal-backdrop">
+    <div class="modal-box">
+      <button class="modal-close" onclick="closeModal('tradeModal')">✕</button>
+      <h3 style="margin-top:0;">Proposer un échange à <span id="tradeTargetName"></span></h3>
+
+      <div style="font-size:0.82rem; font-weight:700; margin-bottom:4px;">1. Ce que tu demandes (dans son classeur) :</div>
+      <input id="tradeSearchReq" class="search-input" style="width:100%; margin-bottom:6px;" placeholder="Filtrer ses cartes..." />
+      <div id="tradeReqList" class="trade-picker-list"></div>
+
+      <div style="font-size:0.82rem; font-weight:700; margin-bottom:4px;">2. Ce que tu proposes (dans ton classeur) :</div>
+      <input id="tradeSearchOff" class="search-input" style="width:100%; margin-bottom:6px;" placeholder="Filtrer tes cartes..." />
+      <div id="tradeOffList" class="trade-picker-list"></div>
+
+      <div class="field">
+        <label>Message (optionnel)</label>
+        <input id="tradeMessage" type="text" placeholder="Ex: On fait l'échange vendredi en boutique ?" />
+      </div>
+      <button id="btnSendTrade" class="btn">Envoyer la proposition</button>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = "https://cnarqkzjbtayifjbvssx.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_nBPJW8Ekxc20aPEO9RZEwQ_vJd_6CkV";
+    const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    const state = {
+      user: null,
+      profile: null,
+      game: "fw",
+      catalog: { sets: [], cards: [] },
+      prices: {},
+      myCol: {},
+      proxies: {},
+      viewingUser: null,
+      memberCol: {},
+      profiles: [],
+      trades: [],
+      selectedSet: null,
+      ownFilter: "all",
+      altFilter: "all",
+      costFilter: "all",
+      colorFilter: "all",
+      search: "",
+      detailCard: null,
+      detailSide: "front",
+      tradeDraft: { target: null, req: {}, off: {} }
+    };
+
+    const $ = id => document.getElementById(id);
+
+    function openModal(id) { $(id).classList.add("open"); }
+    function closeModal(id) { $(id).classList.remove("open"); }
+
+    // ================= AUTH =================
+    let isSignUp = false;
+    $("authToggle").onclick = () => {
+      isSignUp = !isSignUp;
+      $("authTitle").textContent = isSignUp ? "Créer un compte" : "Connexion";
+      $("authSubmit").textContent = isSignUp ? "S'inscrire" : "Se connecter";
+      $("authToggle").textContent = isSignUp ? "J'ai déjà un compte" : "Créer un compte";
+      $("usernameField").style.display = isSignUp ? "block" : "none";
+      $("authError").textContent = "";
+    };
+
+    $("authSubmit").onclick = async () => {
+      const email = $("authEmail").value.trim();
+      const password = $("authPassword").value;
+      const username = $("authUsername").value.trim();
+      $("authError").textContent = "";
+
+      if (!email || password.length < 6) {
+        $("authError").textContent = "E-mail valide et mot de passe (6 car. min) requis.";
+        return;
+      }
+      if (isSignUp && !username) {
+        $("authError").textContent = "Choisis un pseudo pour tes potes.";
+        return;
+      }
+
+      const res = isSignUp
+        ? await sb.auth.signUp({ email, password, options: { data: { username } } })
+        : await sb.auth.signInWithPassword({ email, password });
+
+      if (res.error) {
+        $("authError").textContent = res.error.message;
+      } else if (isSignUp && !res.data.session) {
+        $("authError").style.color = "var(--green)";
+        $("authError").textContent = "Compte créé ! Vérifie tes e-mails pour confirmer ton inscription.";
+      }
+    };
+
+    $("userPill").onclick = async () => {
+      if (confirm("Te déconnecter ?")) await sb.auth.signOut();
+    };
+
+    sb.auth.onAuthStateChange(async (_event, session) => {
+      state.user = session?.user || null;
+      if (state.user) {
+        $("authView").style.display = "none";
+        $("appView").style.display = "block";
+        $("bottomNav").style.display = "grid";
+        $("userPill").style.display = "flex";
+        await initApp();
+      } else {
+        $("authView").style.display = "block";
+        $("appView").style.display = "none";
+        $("bottomNav").style.display = "none";
+        $("userPill").style.display = "none";
+      }
+    });
+
+    // ================= INIT & DATA =================
+    async function initApp() {
+      const { data: prof } = await sb.from("profiles").select("*").eq("id", state.user.id).single();
+      state.profile = prof || { id: state.user.id, username: state.user.email.split("@")[0] };
+      $("userLabel").textContent = state.profile.username;
+      await loadGame(state.game);
+      await loadTrades();
+    }
+
+    async function loadGame(gameCode) {
+      state.game = gameCode;
+      state.viewingUser = null;
+      $("viewingMemberBanner").style.display = "none";
+      $("cardsGrid").innerHTML = "";
+      $("emptyState").style.display = "block";
+      $("emptyState").textContent = "Chargement du catalogue...";
+
+      try {
+        state.proxies = JSON.parse(localStorage.getItem("proxies_" + gameCode) || "{}");
+      } catch { state.proxies = {}; }
+      updateProxyBadge();
+
+      try {
+        const resp = await fetch(`games/${gameCode}/cards.json`);
+        if (!resp.ok) throw new Error("Catalogue non trouvé");
+        state.catalog = await resp.json();
+      } catch (e) {
+        state.catalog = { sets: [], cards: [] };
+        $("setTriggerTitle").textContent = "Catalogue bientôt disponible";
+        $("setTriggerSub").textContent = "Ajoute games/" + gameCode + "/cards.json";
+        $("emptyState").textContent = "Ce jeu n'a pas encore été importé.";
+        return;
+      }
+
+      state.selectedSet = state.catalog.sets.length ? state.catalog.sets[state.catalog.sets.length - 1].code : "ALL";
+      state.colorFilter = "all";
+
+      const [colRes, priceRes] = await Promise.all([
+        sb.from("collections").select("card_id, qty").eq("user_id", state.user.id).eq("game", gameCode),
+        sb.from("card_prices").select("card_id, price_eur").eq("game", gameCode)
+      ]);
+
+      state.myCol = {};
+      (colRes.data || []).forEach(r => { if (r.qty > 0) state.myCol[r.card_id] = r.qty; });
+
+      state.prices = {};
+      (priceRes.data || []).forEach(r => { if (r.price_eur != null) state.prices[r.card_id] = r.price_eur; });
+
+      buildColorPills();
+      updateSetTrigger();
+      renderCards();
+      renderProxies();
+      await loadTrades();
+    }
+
+    $("gameSelect").onchange = e => loadGame(e.target.value);
+
+    // ================= FILTERS & SETS =================
+    function buildColorPills() {
+      const colors = new Set();
+      state.catalog.cards.forEach(c => {
+        if (c.color) c.color.split(/[/,]/).forEach(part => {
+          const clean = part.trim();
+          if (clean && clean !== "-") colors.add(clean);
+        });
+      });
+      const wrap = $("colorPills");
+      wrap.innerHTML = "";
+      if (!colors.size) return;
+
+      const order = ["Red", "Blue", "Green", "Yellow", "Black", "Purple", "White", "ALL"];
+      const labels = {
+        Red: "Rouge", Blue: "Bleu", Green: "Vert", Yellow: "Jaune",
+        Black: "Noir", Purple: "Violet", White: "Blanc", ALL: "ALL"
+      };
+      const tints = {
+        Red: "#ef4444", Blue: "#3b82f6", Green: "#22c55e", Yellow: "#eab308",
+        Black: "#94a3b8", Purple: "#a855f7", White: "#f8fafc", ALL: "#f97316"
+      };
+
+      const sorted = [...colors].sort((a, b) => {
+        const ia = order.indexOf(a);
+        const ib = order.indexOf(b);
+        return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib) || a.localeCompare(b);
+      });
+
+      const addPill = (val, label) => {
+        const b = document.createElement("button");
+        b.className = "color-pill" + (state.colorFilter === val ? " active" : "");
+        b.textContent = label;
+        if (tints[val]) b.style.borderColor = tints[val];
+        b.onclick = () => {
+          state.colorFilter = val;
+          wrap.querySelectorAll(".color-pill").forEach(x => x.classList.remove("active"));
+          b.classList.add("active");
+          renderCards();
+        };
+        wrap.appendChild(b);
+      };
+
+      addPill("all", "Toutes");
+      sorted.forEach(c => addPill(c, labels[c] || c));
+    }
+
+    function getActiveCol() {
+      return state.viewingUser ? state.memberCol : state.myCol;
+    }
+
+    function updateSetTrigger() {
+      const setObj = state.catalog.sets.find(s => s.code === state.selectedSet);
+      if (state.selectedSet === "ALL" || !setObj) {
+        $("setTriggerTitle").textContent = "Toutes les extensions";
+        $("setTriggerSub").textContent = `${state.catalog.cards.length} cartes au total`;
+        $("setTriggerBg").style.backgroundImage = `url('games/${state.game}/banners/ALL.jpg')`;
+      } else {
+        $("setTriggerTitle").textContent = `${setObj.name} (${setObj.code})`;
+        $("setTriggerSub").textContent = "Appuie pour changer d'extension";
+        $("setTriggerBg").style.backgroundImage = `url('games/${state.game}/banners/${setObj.code}.jpg')`;
+      }
+    }
+
+    $("openSetModalBtn").onclick = () => {
+      const list = $("setModalList");
+      const col = getActiveCol();
+      list.innerHTML = "";
+
+      const makeRow = (code, name, cardsInSet) => {
+        const owned = cardsInSet.filter(c => (col[c.id] || 0) > 0).length;
+        const div = document.createElement("div");
+        div.className = "set-banner-card" + (state.selectedSet === code ? " active" : "");
+        div.innerHTML = `
+          <img class="set-banner-img" src="games/${state.game}/banners/${code}.jpg" onerror="this.style.display='none'" />
+          <div class="set-banner-info">
+            <span class="set-banner-name">${name}</span>
+            ${code !== "ALL" ? `<span class="set-banner-code">(${code})</span>` : ""}
+          </div>
+          <div class="set-banner-stat">${owned} / ${cardsInSet.length}</div>
+        `;
+        div.onclick = () => {
+          state.selectedSet = code;
+          updateSetTrigger();
+          renderCards();
+          closeModal("setModal");
+        };
+        list.appendChild(div);
+      };
+
+      makeRow("ALL", "Toutes les extensions", state.catalog.cards);
+      [...state.catalog.sets].reverse().forEach(s => {
+        const cardsInSet = state.catalog.cards.filter(c => c.series === s.code);
+        makeRow(s.code, s.name, cardsInSet);
+      });
+      openModal("setModal");
+    };
+
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.ownFilter = btn.dataset.own;
+        renderCards();
+      };
+    });
+    $("searchInput").oninput = e => { state.search = e.target.value.trim().toLowerCase(); renderCards(); };
+    $("altFilter").onchange = e => { state.altFilter = e.target.value; renderCards(); };
+    $("costFilter").onchange = e => { state.costFilter = e.target.value; renderCards(); };
+    $("filterMemberHasIMiss").onchange = () => renderCards();
+
+    // ================= RENDER CARDS =================
+    function renderCards() {
+      const col = getActiveCol();
+      const setCards = state.selectedSet === "ALL"
+        ? state.catalog.cards
+        : state.catalog.cards.filter(c => c.series === state.selectedSet);
+
+      const ownedInSet = setCards.filter(c => (col[c.id] || 0) > 0).length;
+      const pct = setCards.length ? Math.round((ownedInSet / setCards.length) * 100) : 0;
+      $("progressCount").textContent = `${ownedInSet} / ${setCards.length} (${pct}%)`;
+      $("progressFill").style.width = pct + "%";
+
+      const onlyMissingForMe = state.viewingUser && $("filterMemberHasIMiss").checked;
+
+      const filtered = setCards.filter(c => {
+        const qty = col[c.id] || 0;
+        if (state.ownFilter === "have" && qty === 0) return false;
+        if (state.ownFilter === "miss" && qty > 0) return false;
+        if (onlyMissingForMe && !(qty > 0 && (state.myCol[c.id] || 0) === 0)) return false;
+        if (state.altFilter === "alt" && !c.isAlt) return false;
+        if (state.altFilter === "normal" && c.isAlt) return false;
+        if (state.colorFilter !== "all" && !(c.color || "").includes(state.colorFilter)) return false;
+        if (state.costFilter !== "all") {
+          if (state.costFilter === "8+") { if (c.cost == null || c.cost < 8) return false; }
+          else if (String(c.cost) !== state.costFilter) return false;
+        }
+        if (state.search) {
+          const hay = `${c.code} ${c.name || ""}`.toLowerCase();
+          if (!hay.includes(state.search)) return false;
+        }
+        return true;
+      });
+
+      const grid = $("cardsGrid");
+      grid.innerHTML = "";
+      if (!filtered.length) {
+        $("emptyState").style.display = "block";
+        $("emptyState").textContent = "Aucune carte ne correspond à ces filtres.";
+        return;
+      }
+      $("emptyState").style.display = "none";
+
+      const frag = document.createDocumentFragment();
+      const slice = filtered.slice(0, 300);
+
+      slice.forEach(card => {
+        const qty = col[card.id] || 0;
+        const price = state.prices[card.id];
+        const tile = document.createElement("div");
+        tile.className = "card-tile" + (qty === 0 ? " missing" : "");
+        tile.innerHTML = `
+          <img src="${card.img}" loading="lazy" alt="${card.code}" />
+          ${card.isAlt ? `<span class="alt-tag">ALT</span>` : ""}
+          ${qty > 0 ? `<span class="qty-badge ${qty === 4 ? "max" : ""}">x${qty}</span>` : ""}
+          ${price != null ? `<span class="price-tag">${Number(price).toFixed(2)} €</span>` : ""}
+          <div class="card-footer">
+            <span class="card-code">${card.code}</span>
+            ${!state.viewingUser ? `
+              <div class="qty-controls">
+                <button class="q-btn minus">-</button>
+                <button class="q-btn plus">+</button>
+              </div>
+            ` : ""}
+          </div>
+        `;
+
+        tile.querySelector("img").onclick = () => openCardDetail(card);
+        if (!state.viewingUser) {
+          tile.querySelector(".minus").onclick = e => { e.stopPropagation(); setCardQty(card.id, Math.max(0, qty - 1)); };
+          tile.querySelector(".plus").onclick = e => { e.stopPropagation(); setCardQty(card.id, Math.min(4, qty + 1)); };
+        }
+        frag.appendChild(tile);
+      });
+      grid.appendChild(frag);
+    }
+
+    async function setCardQty(cardId, newQty) {
+      if (newQty === 0) delete state.myCol[cardId];
+      else state.myCol[cardId] = newQty;
+      renderCards();
+      if (state.detailCard && state.detailCard.id === cardId) {
+        $("detailQtyVal").textContent = `${newQty} / 4`;
+      }
+
+      await sb.from("collections").upsert({
+        user_id: state.user.id,
+        game: state.game,
+        card_id: cardId,
+        qty: newQty,
+        updated_at: new Date().toISOString()
+      });
+    }
+
+    // ================= PROXIES PDF =================
+    function saveProxies() {
+      localStorage.setItem("proxies_" + state.game, JSON.stringify(state.proxies));
+      updateProxyBadge();
+      renderProxies();
+    }
+
+    function setProxyQty(cardId, qty) {
+      if (qty <= 0) delete state.proxies[cardId];
+      else state.proxies[cardId] = qty;
+      if (state.detailCard && state.detailCard.id === cardId) {
+        $("detailProxyVal").textContent = state.proxies[cardId] || 0;
+      }
+      saveProxies();
+    }
+
+    function updateProxyBadge() {
+      const total = Object.values(state.proxies).reduce((a, b) => a + b, 0);
+      $("proxyBadge").style.display = total ? "inline-block" : "none";
+      $("proxyBadge").textContent = total;
+    }
+
+    function renderProxies() {
+      const wrap = $("proxiesList");
+      wrap.innerHTML = "";
+      const entries = Object.entries(state.proxies).filter(([, q]) => q > 0);
+      if (!entries.length) {
+        wrap.innerHTML = `<div class="empty-state">Aucun proxy sélectionné. Ouvre une carte dans Collection et clique sur + dans « Proxies à imprimer ».</div>`;
+        return;
+      }
+      const byId = {};
+      state.catalog.cards.forEach(c => { byId[c.id] = c; });
+
+      entries.forEach(([cid, qty]) => {
+        const card = byId[cid];
+        if (!card) return;
+        const row = document.createElement("div");
+        row.className = "proxy-row";
+        row.innerHTML = `
+          <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+            <img class="proxy-thumb" src="${card.img}" alt="${card.code}" />
+            <div style="min-width:0;">
+              <div style="font-weight:700; font-size:0.88rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${card.name || card.code}</div>
+              <div style="font-size:0.75rem; color:var(--muted);">${card.code}${card.backImg ? " • Leader (Recto/Verso)" : ""}</div>
+            </div>
+          </div>
+          <div class="qty-controls" style="gap:6px;">
+            <button class="q-btn pm" style="width:28px; height:28px;">-</button>
+            <strong style="min-width:20px; text-align:center;">${qty}</strong>
+            <button class="q-btn pp" style="width:28px; height:28px;">+</button>
+          </div>
+        `;
+        row.querySelector(".pm").onclick = () => setProxyQty(cid, qty - 1);
+        row.querySelector(".pp").onclick = () => setProxyQty(cid, qty + 1);
+        wrap.appendChild(row);
+      });
+    }
+
+    $("btnClearProxies").onclick = () => {
+      if (confirm("Vider toute la liste des proxies ?")) {
+        state.proxies = {};
+        saveProxies();
+      }
+    };
+
+    $("btnPrintProxies").onclick = () => {
+      const byId = {};
+      state.catalog.cards.forEach(c => { byId[c.id] = c; });
+      const includeBacks = $("proxyIncludeBacks").checked;
+      const imgsToPrint = [];
+
+      Object.entries(state.proxies).forEach(([cid, qty]) => {
+        const card = byId[cid];
+        if (!card || qty <= 0) return;
+        for (let i = 0; i < qty; i++) {
+          imgsToPrint.push(card.img);
+          if (includeBacks && card.backImg) imgsToPrint.push(card.backImg);
+        }
+      });
+
+      if (!imgsToPrint.length) {
+        alert("Ajoute au moins une carte dans ta liste de proxies.");
+        return;
+      }
+
+      const area = $("printArea");
+      area.innerHTML = "";
+      for (let i = 0; i < imgsToPrint.length; i += 9) {
+        const page = document.createElement("div");
+        page.className = "print-page";
+        imgsToPrint.slice(i, i + 9).forEach(src => {
+          const box = document.createElement("div");
+          box.className = "print-card";
+          box.innerHTML = `<img src="${src}" />`;
+          page.appendChild(box);
+        });
+        area.appendChild(page);
+      }
+      setTimeout(() => window.print(), 250);
+    };
+
+    // ================= CARD DETAIL & LEADER FLIP =================
+    function openCardDetail(card) {
+      state.detailCard = card;
+      state.detailSide = "front";
+      const col = getActiveCol();
+      const qty = col[card.id] || 0;
+      const price = state.prices[card.id];
+
+      $("detailName").textContent = card.name || card.code;
+      $("detailMeta").textContent = [
+        card.code,
+        card.color,
+        card.cost != null ? `Coût ${card.cost}` : "",
+        price != null ? `${Number(price).toFixed(2)} €` : ""
+      ].filter(Boolean).join(" • ");
+
+      $("detailImg").src = card.img;
+      $("btnFlipLeader").style.display = card.backImg ? "block" : "none";
+      $("detailQtyRow").style.display = state.viewingUser ? "none" : "flex";
+      $("detailQtyVal").textContent = `${qty} / 4`;
+      $("detailProxyVal").textContent = state.proxies[card.id] || 0;
+      openModal("cardModal");
+    }
+
+    function flipLeader() {
+      if (!state.detailCard || !state.detailCard.backImg) return;
+      state.detailSide = state.detailSide === "front" ? "back" : "front";
+      $("detailImg").src = state.detailSide === "front" ? state.detailCard.img : state.detailCard.backImg;
+    }
+    $("btnFlipLeader").onclick = flipLeader;
+    $("detailImgWrap").onclick = flipLeader;
+
+    $("detailMinus").onclick = () => {
+      if (!state.detailCard) return;
+      const cur = state.myCol[state.detailCard.id] || 0;
+      setCardQty(state.detailCard.id, Math.max(0, cur - 1));
+    };
+    $("detailPlus").onclick = () => {
+      if (!state.detailCard) return;
+      const cur = state.myCol[state.detailCard.id] || 0;
+      setCardQty(state.detailCard.id, Math.min(4, cur + 1));
+    };
+    $("detailProxyMinus").onclick = () => {
+      if (!state.detailCard) return;
+      setProxyQty(state.detailCard.id, (state.proxies[state.detailCard.id] || 0) - 1);
+    };
+    $("detailProxyPlus").onclick = () => {
+      if (!state.detailCard) return;
+      setProxyQty(state.detailCard.id, (state.proxies[state.detailCard.id] || 0) + 1);
+    };
+
+    // ================= NAVIGATION =================
+    document.querySelectorAll(".nav-item").forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll(".nav-item").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        const nav = btn.dataset.nav;
+        $("viewCollection").style.display = nav === "collection" ? "block" : "none";
+        $("viewProxies").style.display = nav === "proxies" ? "block" : "none";
+        $("viewMembers").style.display = nav === "members" ? "block" : "none";
+        $("viewTrades").style.display = nav === "trades" ? "block" : "none";
+        if (nav === "proxies") renderProxies();
+        if (nav === "members") loadMembers();
+        if (nav === "trades") loadTrades();
+      };
+    });
+
+    // ================= MEMBERS =================
+    async function loadMembers() {
+      const { data } = await sb.from("profiles").select("*").order("username");
+      state.profiles = (data || []).filter(p => p.id !== state.user.id);
+      const wrap = $("membersList");
+      wrap.innerHTML = "";
+      if (!state.profiles.length) {
+        wrap.innerHTML = `<div class="empty-state">Aucun autre membre inscrit pour le moment. Partage le lien à tes potes !</div>`;
+        return;
+      }
+      state.profiles.forEach(p => {
+        const div = document.createElement("div");
+        div.className = "member-row";
+        div.innerHTML = `<strong>👤 ${p.username}</strong><span style="color:var(--accent); font-size:0.82rem; font-weight:700;">Voir le classeur →</span>`;
+        div.onclick = () => openMemberCollection(p);
+        wrap.appendChild(div);
+      });
+    }
+
+    async function openMemberCollection(profile) {
+      state.viewingUser = profile;
+      const { data } = await sb.from("collections").select("card_id, qty").eq("user_id", profile.id).eq("game", state.game);
+      state.memberCol = {};
+      (data || []).forEach(r => { if (r.qty > 0) state.memberCol[r.card_id] = r.qty; });
+
+      $("viewingMemberName").textContent = profile.username;
+      $("viewingMemberBanner").style.display = "block";
+      $("filterMemberHasIMiss").checked = false;
+
+      document.querySelector('[data-nav="collection"]').click();
+      renderCards();
+    }
+
+    $("btnBackToMyCol").onclick = () => {
+      state.viewingUser = null;
+      $("viewingMemberBanner").style.display = "none";
+      renderCards();
+    };
+
+    // ================= TRADES =================
+    $("btnProposeTradeFromBanner").onclick = () => {
+      if (!state.viewingUser) return;
+      state.tradeDraft = { target: state.viewingUser, req: {}, off: {} };
+      $("tradeTargetName").textContent = state.viewingUser.username;
+      $("tradeMessage").value = "";
+      $("tradeSearchReq").value = "";
+      $("tradeSearchOff").value = "";
+      renderTradePickers();
+      openModal("tradeModal");
+    };
+
+    function renderTradePickers() {
+      const renderSide = (listId, colObj, draftObj, query) => {
+        const el = $(listId);
+        el.innerHTML = "";
+        const ids = Object.keys(colObj).filter(id => colObj[id] > 0 && id.toLowerCase().includes(query.toLowerCase()));
+        if (!ids.length) { el.innerHTML = `<div style="padding:8px; color:var(--muted); font-size:0.8rem;">Aucune carte disponible</div>`; return; }
+        ids.slice(0, 60).forEach(id => {
+          const picked = draftObj[id] || 0;
+          const row = document.createElement("div");
+          row.className = "trade-pick-item";
+          row.innerHTML = `
+            <span><strong>${id}</strong> (dispo: ${colObj[id]})</span>
+            <div class="qty-controls">
+              <button class="q-btn m">-</button>
+              <span style="min-width:18px; text-align:center; font-weight:700;">${picked}</span>
+              <button class="q-btn p">+</button>
+            </div>
+          `;
+          row.querySelector(".m").onclick = () => {
+            if (picked > 0) { draftObj[id] = picked - 1; if (draftObj[id] === 0) delete draftObj[id]; renderTradePickers(); }
+          };
+          row.querySelector(".p").onclick = () => {
+            if (picked < colObj[id]) { draftObj[id] = picked + 1; renderTradePickers(); }
+          };
+          el.appendChild(row);
+        });
+      };
+
+      renderSide("tradeReqList", state.memberCol, state.tradeDraft.req, $("tradeSearchReq").value.trim());
+      renderSide("tradeOffList", state.myCol, state.tradeDraft.off, $("tradeSearchOff").value.trim());
+    }
+
+    $("tradeSearchReq").oninput = renderTradePickers;
+    $("tradeSearchOff").oninput = renderTradePickers;
+
+    $("btnSendTrade").onclick = async () => {
+      const { target, req, off } = state.tradeDraft;
+      if (!target) return;
+      if (!Object.keys(req).length && !Object.keys(off).length) {
+        alert("Sélectionne au moins une carte à demander ou proposer.");
+        return;
+      }
+
+      const { error } = await sb.from("trades").insert({
+        game: state.game,
+        sender_id: state.user.id,
+        receiver_id: target.id,
+        requested_cards: req,
+        offered_cards: off,
+        message: $("tradeMessage").value.trim(),
+        status: "pending"
+      });
+
+      if (error) {
+        alert("Erreur lors de l'envoi : " + error.message);
+      } else {
+        closeModal("tradeModal");
+        await loadTrades();
+        alert("Proposition d'échange envoyée !");
+      }
+    };
+
+    async function loadTrades() {
+      const { data } = await sb
+        .from("trades")
+        .select("*")
+        .eq("game", state.game)
+        .or(`sender_id.eq.${state.user.id},receiver_id.eq.${state.user.id}`)
+        .order("created_at", { ascending: false });
+
+      state.trades = data || [];
+      const pendingIncoming = state.trades.filter(t => t.receiver_id === state.user.id && t.status === "pending").length;
+      $("tradeBadge").style.display = pendingIncoming ? "inline-block" : "none";
+      $("tradeBadge").textContent = pendingIncoming;
+
+      const wrap = $("tradesList");
+      wrap.innerHTML = "";
+      if (!state.trades.length) {
+        wrap.innerHTML = `<div class="empty-state">Aucun échange pour le moment. Va dans « Membres » pour consulter le classeur d'un pote !</div>`;
+        return;
+      }
+
+      const { data: allProfs } = await sb.from("profiles").select("id, username");
+      const nameById = {};
+      (allProfs || []).forEach(p => { nameById[p.id] = p.username; });
+
+      const fmtCards = obj => {
+        const entries = Object.entries(obj || {});
+        return entries.length ? entries.map(([id, q]) => `${id} (x${q})`).join(", ") : "Aucune";
+      };
+
+      state.trades.forEach(t => {
+        const isIncoming = t.receiver_id === state.user.id;
+        const otherName = nameById[isIncoming ? t.sender_id : t.receiver_id] || "Membre";
+        const statusLabels = { pending: "⏳ En attente", accepted: "✅ Accepté", declined: "❌ Refusé" };
+
+        const card = document.createElement("div");
+        card.className = "trade-card";
+        card.innerHTML = `
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+            <strong>${isIncoming ? "Reçu de" : "Envoyé à"} ${otherName}</strong>
+            <span style="font-size:0.78rem; font-weight:700;">${statusLabels[t.status] || t.status}</span>
+          </div>
+          <div style="font-size:0.8rem; color:var(--muted); margin-bottom:4px;">
+            <strong>Demandé :</strong> ${fmtCards(t.requested_cards)}
+          </div>
+          <div style="font-size:0.8rem; color:var(--muted); margin-bottom:4px;">
+            <strong>Proposé :</strong> ${fmtCards(t.offered_cards)}
+          </div>
+          ${t.message ? `<div style="font-size:0.8rem; margin-top:6px; font-style:italic;">« ${t.message} »</div>` : ""}
+          ${isIncoming && t.status === "pending" ? `
+            <div class="btn-row">
+              <button class="btn btn-green acc">Accepter</button>
+              <button class="btn btn-red dec">Refuser</button>
+            </div>
+          ` : ""}
+        `;
+
+        if (isIncoming && t.status === "pending") {
+          card.querySelector(".acc").onclick = async () => {
+            await sb.from("trades").update({ status: "accepted" }).eq("id", t.id);
+            loadTrades();
+          };
+          card.querySelector(".dec").onclick = async () => {
+            await sb.from("trades").update({ status: "declined" }).eq("id", t.id);
+            loadTrades();
+          };
+        }
+        wrap.appendChild(card);
+      });
+    }
+  </script>
+</body>
+</html>
