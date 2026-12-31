@@ -1205,13 +1205,19 @@
 
         if (isIncoming && t.status === "pending") {
           card.querySelector(".acc").onclick = async () => {
-            await sb.from("trades").update({ status: "accepted" }).eq("id", t.id);
-            loadTrades();
-          };
-          card.querySelector(".dec").onclick = async () => {
-            await sb.from("trades").update({ status: "declined" }).eq("id", t.id);
-            loadTrades();
-          };
+  const { error } = await sb.rpc("accept_trade", { p_trade_id: t.id });
+  if (error) {
+    alert("Erreur validation échange : " + error.message);
+    return;
+  }
+  await loadGame(state.game);
+  document.querySelector('[data-nav="trades"]').click();
+};
+card.querySelector(".dec").onclick = async () => {
+  await sb.from("trades").update({ status: "declined" }).eq("id", t.id);
+  loadTrades();
+};
+
         }
         wrap.appendChild(card);
       });
