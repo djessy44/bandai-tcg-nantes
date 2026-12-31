@@ -188,6 +188,7 @@
       width: 100%; max-width: 460px; max-height: 90vh; overflow-y: auto; padding: 16px;
       position: relative;
     }
+    .modal-box.modal-trade-wide { max-width: 860px; }
     .modal-close {
       position: absolute; top: 10px; right: 10px; background: var(--panel-2);
       border: 1px solid var(--border); border-radius: 8px; width: 32px; height: 32px;
@@ -262,7 +263,40 @@
     .trade-picker-list { max-height: 190px; overflow-y: auto; border: 1px solid var(--border); border-radius: 10px; padding: 6px; margin-bottom: 10px; }
     .trade-pick-item { display: flex; justify-content: space-between; align-items: center; padding: 5px 6px; border-bottom: 1px solid var(--border); font-size: 0.82rem; }
 
-    /* Rich Trades UI */
+    /* Visual Trade Modal */
+    .trade-cols { display: grid; grid-template-columns: 1fr; gap: 12px; }
+    @media (min-width: 720px) { .trade-cols { grid-template-columns: 1fr 1fr; } }
+    .trade-col-panel {
+      background: var(--panel-2); border: 1px solid var(--border);
+      border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 8px;
+    }
+    .trade-col-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 0.84rem; font-weight: 800; }
+    .trade-filters-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .trade-chip-btn {
+      padding: 4px 8px; border-radius: 99px; border: 1px solid var(--border);
+      background: var(--panel); color: var(--muted); font-size: 0.72rem; font-weight: 700; cursor: pointer;
+    }
+    .trade-chip-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .trade-picker-list.trade-picker-visual { max-height: 290px; padding: 4px; margin-bottom: 0; }
+    .trade-pick-card {
+      display: flex; align-items: center; gap: 8px; padding: 5px;
+      border-radius: 8px; border-bottom: 1px solid var(--border);
+    }
+    .trade-pick-card.selected { background: rgba(249, 115, 22, 0.14); border-color: rgba(249, 115, 22, 0.45); }
+    .trade-pick-thumb {
+      width: 38px; height: 53px; object-fit: cover; border-radius: 4px;
+      flex-shrink: 0; cursor: pointer; border: 1px solid var(--border);
+    }
+    .trade-pick-info { min-width: 0; flex: 1; }
+    .trade-pick-title { font-size: 0.78rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .trade-pick-sub { font-size: 0.69rem; color: var(--muted); }
+    .trade-summary-bar {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px;
+      padding: 8px 12px; margin-bottom: 10px; font-size: 0.8rem;
+    }
+
+    /* Rich Trades List UI */
     .trade-filters { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
     .trade-filter-btn {
       background: var(--panel); border: 1px solid var(--border); border-radius: 99px;
@@ -534,21 +568,52 @@
     </div>
   </div>
 
-  <!-- MODAL: CREATE TRADE -->
+  <!-- MODAL: CREATE / COUNTER TRADE -->
   <div id="tradeModal" class="modal-backdrop">
-    <div class="modal-box">
+    <div class="modal-box modal-trade-wide">
       <button class="modal-close" onclick="closeTradeModal()">✕</button>
-      <h3 style="margin-top:0;">Proposer un échange à <span id="tradeTargetName"></span></h3>
+      <h3 style="margin-top:0; padding-right:36px;">Proposer un échange à <span id="tradeTargetName"></span></h3>
 
-      <div style="font-size:0.82rem; font-weight:700; margin-bottom:4px;">1. Ce que tu demandes (dans son classeur) :</div>
-      <input id="tradeSearchReq" class="search-input" style="width:100%; margin-bottom:6px;" placeholder="Filtrer ses cartes..." />
-      <div id="tradeReqList" class="trade-picker-list"></div>
+      <div class="trade-summary-bar">
+        <div><strong>Demandé :</strong> <span id="tradeSumReq">0 carte (~0.00 €)</span></div>
+        <div><strong>Proposé :</strong> <span id="tradeSumOff">0 carte (~0.00 €)</span></div>
+      </div>
 
-      <div style="font-size:0.82rem; font-weight:700; margin-bottom:4px;">2. Ce que tu proposes (dans ton classeur) :</div>
-      <input id="tradeSearchOff" class="search-input" style="width:100%; margin-bottom:6px;" placeholder="Filtrer tes cartes..." />
-      <div id="tradeOffList" class="trade-picker-list"></div>
+      <div class="trade-cols">
+        <div class="trade-col-panel">
+          <div class="trade-col-head">
+            <span>1. Ce que tu demandes</span>
+            <button type="button" id="btnClearReq" class="trade-chip-btn">Vider</button>
+          </div>
+          <div class="trade-filters-row">
+            <input id="tradeSearchReq" class="search-input" style="padding:6px 9px; font-size:0.8rem;" placeholder="Nom ou code..." />
+            <select id="tradeSetReq" class="mini-select" style="padding:6px 8px; font-size:0.78rem;"></select>
+          </div>
+          <div class="trade-filters-row">
+            <button type="button" id="tradeMissingOnlyReq" class="trade-chip-btn">Qui me manquent</button>
+            <button type="button" id="tradeAltOnlyReq" class="trade-chip-btn">Alt-Art</button>
+          </div>
+          <div id="tradeReqList" class="trade-picker-list trade-picker-visual"></div>
+        </div>
 
-      <div class="field">
+        <div class="trade-col-panel">
+          <div class="trade-col-head">
+            <span>2. Ce que tu proposes</span>
+            <button type="button" id="btnClearOff" class="trade-chip-btn">Vider</button>
+          </div>
+          <div class="trade-filters-row">
+            <input id="tradeSearchOff" class="search-input" style="padding:6px 9px; font-size:0.8rem;" placeholder="Nom ou code..." />
+            <select id="tradeSetOff" class="mini-select" style="padding:6px 8px; font-size:0.78rem;"></select>
+          </div>
+          <div class="trade-filters-row">
+            <button type="button" id="tradeDupOnlyOff" class="trade-chip-btn">Doublons (x2+)</button>
+            <button type="button" id="tradeAltOnlyOff" class="trade-chip-btn">Alt-Art</button>
+          </div>
+          <div id="tradeOffList" class="trade-picker-list trade-picker-visual"></div>
+        </div>
+      </div>
+
+      <div class="field" style="margin-top:10px;">
         <label>Message (optionnel)</label>
         <input id="tradeMessage" type="text" placeholder="Ex: On fait l'échange vendredi en boutique ?" />
       </div>
@@ -583,6 +648,12 @@
       detailCard: null,
       detailSide: "front",
       tradeDraft: { target: null, req: {}, off: {}, counterOf: null }
+    };
+
+    const tradeUiFilters = {
+      reqSet: "ALL", offSet: "ALL",
+      reqMissing: false, reqAlt: false,
+      offDup: false, offAlt: false
     };
 
     const $ = id => document.getElementById(id);
@@ -949,6 +1020,7 @@
       entries.forEach(([cid, qty]) => {
         const card = byId[cid];
         if (!card) return;
+        const backUrl = card.backImg || card.back_img || card.reverseImg || "";
         const row = document.createElement("div");
         row.className = "proxy-row";
         row.innerHTML = `
@@ -956,7 +1028,7 @@
             <img class="proxy-thumb" src="${card.img}" alt="${card.code}" />
             <div style="min-width:0;">
               <div style="font-weight:700; font-size:0.88rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${card.name || card.code}</div>
-              <div style="font-size:0.75rem; color:var(--muted);">${card.code}${card.backImg ? " • Leader (Recto/Verso)" : ""}</div>
+              <div style="font-size:0.75rem; color:var(--muted);">${card.code}${backUrl ? " • Leader (Recto/Verso)" : ""}</div>
             </div>
           </div>
           <div class="qty-controls" style="gap:6px;">
@@ -978,18 +1050,27 @@
       }
     };
 
-    $("btnPrintProxies").onclick = () => {
+    $("btnPrintProxies").onclick = async () => {
       const byId = {};
       state.catalog.cards.forEach(c => { byId[c.id] = c; });
       const includeBacks = $("proxyIncludeBacks").checked;
       const imgsToPrint = [];
 
+      const getBackUrl = card => {
+        const raw = card?.backImg || card?.back_img || card?.reverseImg || "";
+        if (!raw) return "";
+        return raw.startsWith("http") || raw.includes("/")
+          ? raw
+          : `games/${state.game}/cards/${raw}`;
+      };
+
       Object.entries(state.proxies).forEach(([cid, qty]) => {
         const card = byId[cid];
         if (!card || qty <= 0) return;
+        const backUrl = includeBacks ? getBackUrl(card) : "";
         for (let i = 0; i < qty; i++) {
-          imgsToPrint.push(card.img);
-          if (includeBacks && card.backImg) imgsToPrint.push(card.backImg);
+          imgsToPrint.push({ src: card.img, label: card.code });
+          if (backUrl) imgsToPrint.push({ src: backUrl, label: `${card.code} (verso)` });
         }
       });
 
@@ -1003,15 +1084,30 @@
       for (let i = 0; i < imgsToPrint.length; i += 9) {
         const page = document.createElement("div");
         page.className = "print-page";
-        imgsToPrint.slice(i, i + 9).forEach(src => {
+        imgsToPrint.slice(i, i + 9).forEach(item => {
           const box = document.createElement("div");
           box.className = "print-card";
-          box.innerHTML = `<img src="${src}" />`;
+          box.innerHTML = `<img src="${item.src}" alt="${item.label}" />`;
           page.appendChild(box);
         });
         area.appendChild(page);
       }
-      setTimeout(() => window.print(), 250);
+
+      const imgs = [...area.querySelectorAll("img")];
+      await Promise.all(imgs.map(img => img.complete
+        ? Promise.resolve()
+        : new Promise(res => {
+            img.onload = res;
+            img.onerror = res;
+          })
+      ));
+
+      const broken = imgs.filter(img => !img.naturalWidth).map(img => img.alt);
+      if (broken.length) {
+        console.warn("Images proxy non chargées :", broken);
+      }
+
+      window.print();
     };
 
     // ================= CARD DETAIL & LEADER FLIP =================
@@ -1021,6 +1117,7 @@
       const col = getActiveCol();
       const qty = col[card.id] || 0;
       const price = state.prices[card.id];
+      const backUrl = card.backImg || card.back_img || card.reverseImg || "";
 
       $("detailName").textContent = card.name || card.code;
       $("detailMeta").textContent = [
@@ -1031,7 +1128,7 @@
       ].filter(Boolean).join(" • ");
 
       $("detailImg").src = card.img;
-      $("btnFlipLeader").style.display = card.backImg ? "block" : "none";
+      $("btnFlipLeader").style.display = backUrl ? "block" : "none";
       $("detailQtyRow").style.display = state.viewingUser ? "none" : "flex";
       $("detailQtyVal").textContent = `${qty} / 4`;
       $("detailProxyVal").textContent = state.proxies[card.id] || 0;
@@ -1039,9 +1136,11 @@
     }
 
     function flipLeader() {
-      if (!state.detailCard || !state.detailCard.backImg) return;
+      const card = state.detailCard;
+      const backUrl = card?.backImg || card?.back_img || card?.reverseImg || "";
+      if (!card || !backUrl) return;
       state.detailSide = state.detailSide === "front" ? "back" : "front";
-      $("detailImg").src = state.detailSide === "front" ? state.detailCard.img : state.detailCard.backImg;
+      $("detailImg").src = state.detailSide === "front" ? card.img : backUrl;
     }
     $("btnFlipLeader").onclick = flipLeader;
     $("detailImgWrap").onclick = flipLeader;
@@ -1121,43 +1220,106 @@
     };
 
     // ================= TRADES (from_user / to_user + counter + thread) =================
+    function populateTradeSetSelects() {
+      const opts = `<option value="ALL">Toutes extensions</option>` +
+        [...state.catalog.sets].reverse().map(s => `<option value="${s.code}">${s.code}</option>`).join("");
+      $("tradeSetReq").innerHTML = opts;
+      $("tradeSetOff").innerHTML = opts;
+      $("tradeSetReq").value = tradeUiFilters.reqSet;
+      $("tradeSetOff").value = tradeUiFilters.offSet;
+    }
+
+    function updateTradeSummary() {
+      const calc = obj => {
+        const entries = Object.entries(obj || {}).filter(([, q]) => q > 0);
+        const qty = entries.reduce((s, [, q]) => s + Number(q), 0);
+        const eur = entries.reduce((s, [id, q]) => s + (Number(state.prices[id] || 0) * Number(q)), 0);
+        return `${qty} carte(s) (~${eur.toFixed(2)} €)`;
+      };
+      $("tradeSumReq").textContent = calc(state.tradeDraft.req);
+      $("tradeSumOff").textContent = calc(state.tradeDraft.off);
+    }
+
+    function resetTradeFilters() {
+      populateTradeSetSelects();
+      tradeUiFilters.reqSet = "ALL";
+      tradeUiFilters.offSet = "ALL";
+      tradeUiFilters.reqMissing = false;
+      tradeUiFilters.reqAlt = false;
+      tradeUiFilters.offDup = false;
+      tradeUiFilters.offAlt = false;
+      $("tradeSetReq").value = "ALL";
+      $("tradeSetOff").value = "ALL";
+      $("tradeMissingOnlyReq").classList.remove("active");
+      $("tradeAltOnlyReq").classList.remove("active");
+      $("tradeDupOnlyOff").classList.remove("active");
+      $("tradeAltOnlyOff").classList.remove("active");
+      $("tradeSearchReq").value = "";
+      $("tradeSearchOff").value = "";
+    }
+
     $("btnProposeTradeFromBanner").onclick = () => {
       if (!state.viewingUser) return;
       state.tradeDraft = { target: state.viewingUser, req: {}, off: {}, counterOf: null };
       $("tradeTargetName").textContent = state.viewingUser.username;
+      resetTradeFilters();
       $("tradeMessage").value = "";
-      $("tradeSearchReq").value = "";
-      $("tradeSearchOff").value = "";
       renderTradePickers();
       openModal("tradeModal");
     };
 
     function renderTradePickers() {
-      const renderSide = (listId, colObj, draftObj, query) => {
+      const cardById = {};
+      state.catalog.cards.forEach(c => { cardById[c.id] = c; });
+
+      const renderSide = ({ listId, colObj, draftObj, query, setCode, altOnly, mode, compareCol }) => {
         const el = $(listId);
         el.innerHTML = "";
+
         const ids = [...new Set([
           ...Object.keys(colObj).filter(id => colObj[id] > 0),
           ...Object.keys(draftObj).filter(id => draftObj[id] > 0)
-        ])].filter(id => id.toLowerCase().includes(query.toLowerCase()));
+        ])].filter(id => {
+          const card = cardById[id];
+          const avail = colObj[id] || 0;
+          const hay = `${id} ${card?.code || ""} ${card?.name || ""}`.toLowerCase();
+          if (query && !hay.includes(query.toLowerCase())) return false;
+          if (setCode !== "ALL" && card?.series !== setCode) return false;
+          if (altOnly && !card?.isAlt) return false;
+          if (mode === "missing" && (compareCol[id] || 0) > 0) return false;
+          if (mode === "dup" && avail < 2) return false;
+          return true;
+        });
 
         if (!ids.length) {
-          el.innerHTML = `<div style="padding:8px; color:var(--muted); font-size:0.8rem;">Aucune carte disponible</div>`;
+          el.innerHTML = `<div style="padding:10px; color:var(--muted); font-size:0.8rem;">Aucune carte avec ces filtres.</div>`;
           return;
         }
-        ids.slice(0, 60).forEach(id => {
+
+        const frag = document.createDocumentFragment();
+        ids.slice(0, 80).forEach(id => {
+          const card = cardById[id];
           const avail = colObj[id] || 0;
           const picked = draftObj[id] || 0;
+          const price = state.prices[id];
+          const img = card?.img || "logo.png";
+
           const row = document.createElement("div");
-          row.className = "trade-pick-item";
+          row.className = "trade-pick-card" + (picked > 0 ? " selected" : "");
           row.innerHTML = `
-            <span><strong>${id}</strong> (dispo: ${avail})</span>
+            <img class="trade-pick-thumb" src="${img}" loading="lazy" alt="${card?.code || id}" />
+            <div class="trade-pick-info">
+              <div class="trade-pick-title">${card?.name || id} ${card?.isAlt ? "• ALT" : ""}</div>
+              <div class="trade-pick-sub">${card?.code || id} • dispo: ${avail}${price != null ? ` • ${Number(price).toFixed(2)} €` : ""}</div>
+            </div>
             <div class="qty-controls">
-              <button class="q-btn m">-</button>
+              <button type="button" class="q-btn m">-</button>
               <span style="min-width:18px; text-align:center; font-weight:700;">${picked}</span>
-              <button class="q-btn p">+</button>
+              <button type="button" class="q-btn p">+</button>
             </div>
           `;
+
+          if (card) row.querySelector(".trade-pick-thumb").onclick = () => openCardDetail(card);
           row.querySelector(".m").onclick = () => {
             if (picked > 0) {
               draftObj[id] = picked - 1;
@@ -1171,16 +1333,54 @@
               renderTradePickers();
             }
           };
-          el.appendChild(row);
+          frag.appendChild(row);
         });
+        el.appendChild(frag);
       };
 
-      renderSide("tradeReqList", state.memberCol, state.tradeDraft.req, $("tradeSearchReq").value.trim());
-      renderSide("tradeOffList", state.myCol, state.tradeDraft.off, $("tradeSearchOff").value.trim());
+      renderSide({
+        listId: "tradeReqList", colObj: state.memberCol, draftObj: state.tradeDraft.req,
+        query: $("tradeSearchReq").value.trim(), setCode: tradeUiFilters.reqSet,
+        altOnly: tradeUiFilters.reqAlt, mode: tradeUiFilters.reqMissing ? "missing" : "all",
+        compareCol: state.myCol
+      });
+
+      renderSide({
+        listId: "tradeOffList", colObj: state.myCol, draftObj: state.tradeDraft.off,
+        query: $("tradeSearchOff").value.trim(), setCode: tradeUiFilters.offSet,
+        altOnly: tradeUiFilters.offAlt, mode: tradeUiFilters.offDup ? "dup" : "all",
+        compareCol: state.memberCol
+      });
+
+      updateTradeSummary();
     }
 
     $("tradeSearchReq").oninput = renderTradePickers;
     $("tradeSearchOff").oninput = renderTradePickers;
+    $("tradeSetReq").onchange = e => { tradeUiFilters.reqSet = e.target.value; renderTradePickers(); };
+    $("tradeSetOff").onchange = e => { tradeUiFilters.offSet = e.target.value; renderTradePickers(); };
+    $("tradeMissingOnlyReq").onclick = e => {
+      tradeUiFilters.reqMissing = !tradeUiFilters.reqMissing;
+      e.currentTarget.classList.toggle("active", tradeUiFilters.reqMissing);
+      renderTradePickers();
+    };
+    $("tradeAltOnlyReq").onclick = e => {
+      tradeUiFilters.reqAlt = !tradeUiFilters.reqAlt;
+      e.currentTarget.classList.toggle("active", tradeUiFilters.reqAlt);
+      renderTradePickers();
+    };
+    $("tradeDupOnlyOff").onclick = e => {
+      tradeUiFilters.offDup = !tradeUiFilters.offDup;
+      e.currentTarget.classList.toggle("active", tradeUiFilters.offDup);
+      renderTradePickers();
+    };
+    $("tradeAltOnlyOff").onclick = e => {
+      tradeUiFilters.offAlt = !tradeUiFilters.offAlt;
+      e.currentTarget.classList.toggle("active", tradeUiFilters.offAlt);
+      renderTradePickers();
+    };
+    $("btnClearReq").onclick = () => { state.tradeDraft.req = {}; renderTradePickers(); };
+    $("btnClearOff").onclick = () => { state.tradeDraft.off = {}; renderTradePickers(); };
 
     $("btnSendTrade").onclick = async () => {
       const { target, req, off, counterOf } = state.tradeDraft;
@@ -1423,9 +1623,8 @@
             };
 
             $("tradeTargetName").textContent = senderProfile.username;
+            resetTradeFilters();
             $("tradeMessage").value = `Contre-proposition sur l'échange #${String(t.id).slice(0, 6)}`;
-            $("tradeSearchReq").value = "";
-            $("tradeSearchOff").value = "";
             renderTradePickers();
             openModal("tradeModal");
           };
