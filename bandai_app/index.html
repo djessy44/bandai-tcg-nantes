@@ -657,7 +657,12 @@
     const state = {
       user: null,
       profile: null,
-      game: "fw",
+      game: (() => {
+        const q = new URLSearchParams(location.search).get("game");
+        const saved = localStorage.getItem("bandai_selected_game");
+        const valid = ["fw", "op", "gundam", "digimon", "naruto"];
+        return valid.includes(q) ? q : (valid.includes(saved) ? saved : "fw");
+      })(),
       catalog: { sets: [], cards: [] },
       prices: {},
       myCol: {},
@@ -685,6 +690,37 @@
     };
 
     const $ = id => document.getElementById(id);
+    const SEARCH_PLACEHOLDERS = {
+      fw: "Nom ou code (ex: FB12-001, Vegeta)...",
+      op: "Nom ou code (ex: OP09-001, Luffy)...",
+      gundam: "Nom ou code (ex: GD02-001, Wing Gundam)...",
+      digimon: "Nom ou code (ex: BT19-001, Agumon)...",
+      naruto: "Nom ou code (ex: N-001, Naruto)..."
+    };
+    const GAME_SET_LABELS = {
+      gundam: {
+        ST01: "Heroic Beginnings", ST02: "Wings of Advance", ST03: "Zeon's Rush", ST04: "Seed Strike",
+        ST05: "Starter Deck 05", ST06: "Starter Deck 06", ST07: "Starter Deck 07", ST08: "Starter Deck 08",
+        ST09: "Starter Deck 09", ST10: "Starter Deck 10", ST11: "Starter Deck 11", ST12: "Starter Deck 12",
+        ST13: "Starter Deck 13", ST14: "Starter Deck 14", ST15: "Starter Deck 15",
+        GD01: "Newtype Rising", GD02: "Steel Requiem", GD03: "Booster 03", GD04: "Booster 04",
+        GD05: "Booster 05", GD06: "Booster 06", PROMO: "Promotions"
+      }
+    };
+    function getSetDisplayName(gameCode, setObj) {
+      if (!setObj) return "";
+      const map = GAME_SET_LABELS[gameCode] || {};
+      if (map[setObj.code] && (!setObj.name || setObj.name === setObj.code)) return map[setObj.code];
+      return setObj.name || setObj.code;
+    }
+    function persistGameSelection(gameCode) {
+      try { localStorage.setItem("bandai_selected_game", gameCode); } catch (_) {}
+      try {
+        const url = new URL(location.href);
+        url.searchParams.set("game", gameCode);
+        history.replaceState(null, "", url.toString());
+      } catch (_) {}
+    }
     function cardImgSrc(card) {
       const raw = card?.img || card?.image || "";
       if (!raw) return "logo.png";
@@ -788,6 +824,9 @@
 
     async function loadGame(gameCode) {
       state.game = gameCode;
+      if ($("gameSelect")) $("gameSelect").value = gameCode;
+      if ($("searchInput")) $("searchInput").placeholder = SEARCH_PLACEHOLDERS[gameCode] || "Nom ou code...";
+      persistGameSelection(gameCode);
       state.viewingUser = null;
       $("viewingMemberBanner").style.display = "none";
       $("cardsGrid").innerHTML = "";
@@ -892,7 +931,7 @@
         $("setTriggerSub").textContent = `${state.catalog.cards.length} cartes au total`;
         $("setTriggerBg").style.backgroundImage = `url('games/${state.game}/banners/ALL.jpg')`;
       } else {
-        $("setTriggerTitle").textContent = `${setObj.name} (${setObj.code})`;
+        $("setTriggerTitle").textContent = `${getSetDisplayName(state.game, setObj)} (${setObj.code})`;
         $("setTriggerSub").textContent = "Appuie pour changer d'extension";
         $("setTriggerBg").style.backgroundImage = `url('games/${state.game}/banners/${setObj.code}.jpg')`;
       }
@@ -925,7 +964,7 @@
       };
 
       makeRow("ALL", "Toutes les extensions", state.catalog.cards);
-      [...state.catalog.sets].reverse().forEach(s => {
+      [...state.catalog.sets].reverse().forEach(s => { s = { ...s, name: getSetDisplayName(state.game, s) };
         const cardsInSet = state.catalog.cards.filter(c => c.series === s.code);
         makeRow(s.code, s.name, cardsInSet);
       });

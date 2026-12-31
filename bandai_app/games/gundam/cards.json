@@ -17,12 +17,80 @@
       "name": "Seed Strike"
     },
     {
+      "code": "ST05",
+      "name": "Starter Deck 05"
+    },
+    {
+      "code": "ST06",
+      "name": "Starter Deck 06"
+    },
+    {
+      "code": "ST07",
+      "name": "Starter Deck 07"
+    },
+    {
+      "code": "ST08",
+      "name": "Starter Deck 08"
+    },
+    {
+      "code": "ST09",
+      "name": "Starter Deck 09"
+    },
+    {
+      "code": "ST10",
+      "name": "Starter Deck 10"
+    },
+    {
+      "code": "ST11",
+      "name": "Starter Deck 11"
+    },
+    {
+      "code": "ST12",
+      "name": "Starter Deck 12"
+    },
+    {
+      "code": "ST13",
+      "name": "Starter Deck 13"
+    },
+    {
+      "code": "ST14",
+      "name": "Starter Deck 14"
+    },
+    {
+      "code": "ST15",
+      "name": "Starter Deck 15"
+    },
+    {
       "code": "GD01",
       "name": "Newtype Rising"
     },
     {
       "code": "GD02",
-      "name": "GD02"
+      "name": "Steel Requiem"
+    },
+    {
+      "code": "GD03",
+      "name": "Booster 03"
+    },
+    {
+      "code": "GD04",
+      "name": "Booster 04"
+    },
+    {
+      "code": "GD05",
+      "name": "Booster 05"
+    },
+    {
+      "code": "GD06",
+      "name": "Booster 06"
+    },
+    {
+      "code": "PROMO",
+      "name": "Promotions"
+    },
+    {
+      "code": "EB01",
+      "name": "EB01"
     }
   ],
   "cards": [
