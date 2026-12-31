@@ -685,6 +685,30 @@
     };
 
     const $ = id => document.getElementById(id);
+    function cardImgSrc(card) {
+      const raw = card?.img || card?.image || "";
+      if (!raw) return "logo.png";
+      if (raw.startsWith("http") || raw.startsWith("games/")) return raw;
+      return "games/" + state.game + "/" + raw.replace(/^\/+/, "");
+    }
+    function onCardImgError(imgEl, card) {
+      if (!imgEl || imgEl.dataset.fallbackDone) {
+        if (imgEl) imgEl.style.opacity = "0.35";
+        return;
+      }
+      imgEl.dataset.fallbackDone = "1";
+      const cur = imgEl.getAttribute("src") || "";
+      const m = cur.match(/^(.*\/)([^/]+)$/);
+      if (!m) return;
+      const dir = m[1], file = m[2];
+      const lower = file.toLowerCase();
+      if (file !== lower) {
+        imgEl.src = dir + lower;
+        return;
+      }
+      const code = String(card?.code || "").trim();
+      if (code) imgEl.src = "games/" + state.game + "/cards/" + code + ".webp";
+    }
 
     function openModal(id) { $(id).classList.add("open"); }
     function closeModal(id) { $(id).classList.remove("open"); }
@@ -972,7 +996,7 @@
         const tile = document.createElement("div");
         tile.className = "card-tile" + (qty === 0 ? " missing" : "");
         tile.innerHTML = `
-          <img src="${card.img}" loading="lazy" alt="${card.code}" />
+          <img src="${cardImgSrc(card)}" loading="lazy" alt="${card.code}" onerror="onCardImgError(this, {code:'${card.code}'})" />
           ${card.isAlt ? `<span class="alt-tag">ALT</span>` : ""}
           ${qty > 0 ? `<span class="qty-badge ${qty === 4 ? "max" : ""}">x${qty}</span>` : ""}
           ${price != null ? `<span class="price-tag">${Number(price).toFixed(2)} €</span>` : ""}
@@ -1147,7 +1171,7 @@
         row.className = "proxy-row";
         row.innerHTML = `
           <div style="display:flex; align-items:center; gap:10px; min-width:0;">
-            <img class="proxy-thumb" src="${card.img}" alt="${card.code}" />
+            <img class="proxy-thumb" src="${cardImgSrc(card)}" alt="${card.code}" onerror="onCardImgError(this, {code:'${card.code}'})" />
             <div style="min-width:0;">
               <div style="font-weight:700; font-size:0.88rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${card.name || card.code}</div>
               <div style="font-size:0.75rem; color:var(--muted);">${card.code}${backUrl ? " • Leader (Recto/Verso)" : ""}</div>
@@ -1191,7 +1215,7 @@
         if (!card || qty <= 0) return;
         const backUrl = includeBacks ? getBackUrl(card) : "";
         for (let i = 0; i < qty; i++) {
-          imgsToPrint.push({ src: card.img, label: card.code });
+          imgsToPrint.push({ src: cardImgSrc(card), label: card.code });
           if (backUrl) imgsToPrint.push({ src: backUrl, label: `${card.code} (verso)` });
         }
       });
@@ -1249,7 +1273,7 @@
         price != null ? `${Number(price).toFixed(2)} €` : ""
       ].filter(Boolean).join(" • ");
 
-      $("detailImg").src = card.img;
+      $("detailImg").src = cardImgSrc(card); $("detailImg").onerror = () => onCardImgError($("detailImg"), card);
       $("btnFlipLeader").style.display = backUrl ? "block" : "none";
       $("detailQtyRow").style.display = state.viewingUser ? "none" : "flex";
       $("detailQtyVal").textContent = `${qty} / 4`;
@@ -1424,7 +1448,7 @@
           const avail = colObj[id] || 0;
           const picked = draftObj[id] || 0;
           const price = state.prices[id];
-          const img = card?.img || "logo.png";
+          const img = cardImgSrc(card);
 
           const row = document.createElement("div");
           row.className = "trade-pick-card" + (picked > 0 ? " selected" : "");
@@ -1629,7 +1653,7 @@
 
         const tiles = entries.map(([id, q]) => {
           const card = cardById[id];
-          const img = card?.img || "logo.png";
+          const img = cardImgSrc(card);
           const code = card?.code || id;
           return `
             <div class="trade-mini-card" data-card-id="${id}" title="${card?.name || code}">
