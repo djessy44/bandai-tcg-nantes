@@ -1073,7 +1073,7 @@
       renderCards();
     };
 
-    // ================= TRADES =================
+    // ================= TRADES (from_user / to_user) =================
     $("btnProposeTradeFromBanner").onclick = () => {
       if (!state.viewingUser) return;
       state.tradeDraft = { target: state.viewingUser, req: {}, off: {} };
@@ -1130,8 +1130,8 @@
 
       const { error } = await sb.from("trades").insert({
         game: state.game,
-        sender_id: state.user.id,
-        receiver_id: target.id,
+        from_user: state.user.id,
+        to_user: target.id,
         requested_cards: req,
         offered_cards: off,
         message: $("tradeMessage").value.trim(),
@@ -1152,11 +1152,11 @@
         .from("trades")
         .select("*")
         .eq("game", state.game)
-        .or(`sender_id.eq.${state.user.id},receiver_id.eq.${state.user.id}`)
+        .or(`from_user.eq.${state.user.id},to_user.eq.${state.user.id}`)
         .order("created_at", { ascending: false });
 
       state.trades = data || [];
-      const pendingIncoming = state.trades.filter(t => t.receiver_id === state.user.id && t.status === "pending").length;
+      const pendingIncoming = state.trades.filter(t => t.to_user === state.user.id && t.status === "pending").length;
       $("tradeBadge").style.display = pendingIncoming ? "inline-block" : "none";
       $("tradeBadge").textContent = pendingIncoming;
 
@@ -1177,8 +1177,8 @@
       };
 
       state.trades.forEach(t => {
-        const isIncoming = t.receiver_id === state.user.id;
-        const otherName = nameById[isIncoming ? t.sender_id : t.receiver_id] || "Membre";
+        const isIncoming = t.to_user === state.user.id;
+        const otherName = nameById[isIncoming ? t.from_user : t.to_user] || "Membre";
         const statusLabels = { pending: "⏳ En attente", accepted: "✅ Accepté", declined: "❌ Refusé" };
 
         const card = document.createElement("div");
