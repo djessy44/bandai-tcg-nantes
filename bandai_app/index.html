@@ -59,6 +59,12 @@
       background: var(--panel-2); border: 1px solid var(--border); border-radius: 20px;
       padding: 5px 10px; font-size: 0.8rem; cursor: pointer; display: flex; align-items: center; gap: 6px;
     }
+    .scan-btn {
+      background: var(--accent); border: none; border-radius: 8px;
+      padding: 6px 10px; font-weight: 700; font-size: 0.82rem; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 4px; color: #fff;
+    }
+    .scan-btn:hover { background: var(--accent-hover); }
 
     /* Container */
     .container { max-width: 1100px; margin: 0 auto; padding: 12px; }
@@ -389,9 +395,12 @@
         <option value="naruto">Naruto</option>
       </select>
     </div>
-    <button id="userPill" class="user-pill" style="display:none;">
-      <span id="userLabel">...</span> ⏻
-    </button>
+    <div style="display:flex; align-items:center; gap:6px;">
+      <button id="openCameraBtn" class="scan-btn" type="button" style="display:none;">📷 Scanner</button>
+      <button id="userPill" class="user-pill" style="display:none;">
+        <span id="userLabel">...</span> ⏻
+      </button>
+    </div>
   </header>
 
   <!-- AUTH VIEW -->
@@ -534,6 +543,25 @@
       <button class="modal-close" onclick="closeModal('setModal')">✕</button>
       <h3 style="margin-top:0;">Choisir une extension</h3>
       <div id="setModalList"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: CAMERA SCANNER -->
+  <div id="cameraModal" class="modal-backdrop">
+    <div class="modal-box">
+      <button class="modal-close" id="cameraCloseBtn" type="button">✕</button>
+      <h3 style="margin-top:0; padding-right:36px;">📷 Scanner une carte</h3>
+      <video id="cameraVideo" autoplay playsinline muted style="width:100%; border-radius:10px; background:#000; max-height:300px; object-fit:cover;"></video>
+      <canvas id="cameraCanvas" style="display:none;"></canvas>
+      <div class="field" style="margin-top:10px; margin-bottom:8px;">
+        <label>Code détecté ou manuel (ex: GD02-001, FB12-001)</label>
+        <input id="cameraManualCode" type="text" placeholder="Ex: GD02-001" />
+      </div>
+      <div class="btn-row" style="margin-top:0;">
+        <button id="cameraSnapBtn" type="button" class="btn btn-secondary">📸 Capturer</button>
+        <button id="cameraApplyBtn" type="button" class="btn">Valider</button>
+      </div>
+      <p id="cameraStatus" style="margin:10px 0 0; font-size:0.8rem; color:var(--muted); min-height:18px;"></p>
     </div>
   </div>
 
@@ -714,12 +742,14 @@
         $("appView").style.display = "block";
         $("bottomNav").style.display = "grid";
         $("userPill").style.display = "flex";
+        $("openCameraBtn").style.display = "inline-flex";
         await initApp();
       } else {
         $("authView").style.display = "block";
         $("appView").style.display = "none";
         $("bottomNav").style.display = "none";
         $("userPill").style.display = "none";
+        $("openCameraBtn").style.display = "none";
       }
     });
 
@@ -983,6 +1013,98 @@
         updated_at: new Date().toISOString()
       });
     }
+
+    // ================= CAMERA SCANNER =================
+    (() => {
+      const video = $("cameraVideo");
+      const canvas = $("cameraCanvas");
+      const statusEl = $("cameraStatus");
+      const codeInput = $("cameraManualCode");
+      let stream = null;
+      let scanTimer = null;
+
+      function stopCamera() {
+        if (scanTimer) {
+          clearInterval(scanTimer);
+          scanTimer = null;
+        }
+        if (stream) {
+          stream.getTracks().forEach(t => t.stop());
+          stream = null;
+        }
+        video.srcObject = null;
+        closeModal("cameraModal");
+      }
+
+      async function openCamera() {
+        codeInput.value = "";
+        openModal("cameraModal");
+
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          statusEl.textContent = "Caméra non supportée sur ce navigateur (HTTPS ou localhost requis).";
+          return;
+        }
+
+        statusEl.textContent = "Ouverture de la caméra...";
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: "environment" } },
+            audio: false
+          });
+          video.srcObject = stream;
+          statusEl.textContent = "Caméra active. Centre la carte ou saisis son code.";
+
+          if ("BarcodeDetector" in window) {
+            const detector = new BarcodeDetector({ formats: ["qr_code", "code_128", "ean_13"] });
+            scanTimer = setInterval(async () => {
+              if (video.readyState < 2) return;
+              try {
+                const codes = await detector.detect(video);
+                if (codes && codes.length) {
+                  const raw = String(codes[0].rawValue || "").trim().toUpperCase();
+                  if (raw) {
+                    codeInput.value = raw;
+                    statusEl.textContent = `Code détecté : ${raw}`;
+                  }
+                }
+              } catch (_) {}
+            }, 700);
+          }
+        } catch (err) {
+          statusEl.textContent = `Accès caméra refusé ou indisponible : ${err.message}`;
+        }
+      }
+
+      $("openCameraBtn").onclick = openCamera;
+      $("cameraCloseBtn").onclick = stopCamera;
+
+      $("cameraSnapBtn").onclick = () => {
+        if (!video.videoWidth || !video.videoHeight) return;
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        canvas.getContext("2d").drawImage(video, 0, 0);
+        statusEl.textContent = "Capture effectuée. Vérifie ou saisis le code de la carte (ex. GD02-001).";
+      };
+
+      $("cameraApplyBtn").onclick = () => {
+        const code = codeInput.value.trim().toUpperCase();
+        if (!code) {
+          statusEl.textContent = "Saisis ou scanne un code de carte.";
+          return;
+        }
+        const cards = state.catalog.cards || [];
+        const match = cards.find(c =>
+          String(c.code || "").toUpperCase() === code ||
+          String(c.id || "").toUpperCase() === code
+        );
+        if (match) {
+          stopCamera();
+          openCardDetail(match);
+        } else {
+          statusEl.textContent = `Code "${code}" introuvable dans ${state.game}.`;
+        }
+      };
+    })();
 
     // ================= PROXIES PDF =================
     function saveProxies() {
